@@ -1,24 +1,39 @@
 "use client";
 
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { Star, ThumbsUp } from "lucide-react";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import {
+  REVIEW_COMMENT_MAX_LENGTH,
+  REVIEW_NAME_MAX_LENGTH,
+  reviewFormSchema,
+} from "@/lib/publicForms";
 
 const inputClass =
-  "w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 dark:border-zinc-700 dark:bg-zinc-900";
+  "w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
+
+type ReviewInput = z.input<typeof reviewFormSchema>;
+type ReviewValues = z.output<typeof reviewFormSchema>;
 
 /** Reviews the store, or the product with `productId` when one is given. */
 export default function ReviewForm({ productId }: { productId?: string }) {
   const commentLabel = productId ? "نظر شما درباره این محصول" : "نظر شما درباره ما";
-  const [name, setName] = useState("");
+  // The stars always hold a value (5 to start), so the rating stays plain
+  // state; react-hook-form checks the two text fields.
   const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState("");
-  const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<ReviewInput, unknown, ReviewValues>({ resolver: zodResolver(reviewFormSchema) });
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setStatus("submitting");
-    setFeedback(null);
+  async function onSubmit({ name, comment }: ReviewValues) {
+    setServerError(null);
 
     try {
       const response = await fetch("/api/reviews", {
@@ -29,49 +44,50 @@ export default function ReviewForm({ productId }: { productId?: string }) {
       const data = await response.json();
 
       if (!response.ok) {
-        setStatus("error");
-        setFeedback(data.message ?? "ثبت نظر ناموفق بود.");
+        setServerError(data.message ?? "ثبت نظر ناموفق بود.");
         return;
       }
 
-      setStatus("success");
-      setFeedback(data.message ?? "نظر شما با موفقیت ثبت شد.");
-      setName("");
-      setRating(5);
-      setComment("");
+      setSuccessMessage(data.message ?? "نظر شما با موفقیت ثبت شد.");
     } catch {
-      setStatus("error");
-      setFeedback("خطایی رخ داد. دوباره تلاش کنید.");
+      setServerError("خطایی رخ داد. دوباره تلاش کنید.");
     }
   }
 
-  if (status === "success") {
+  if (successMessage) {
     return (
       <p
         role="status"
         aria-live="polite"
         className="mx-auto mt-6 flex max-w-xl items-center justify-center gap-2 text-center text-sm font-bold text-emerald-600 dark:text-emerald-500"
       >
-        {feedback}
+        {successMessage}
         <ThumbsUp className="h-5 w-5 shrink-0" />
       </p>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto mt-6 flex max-w-xl flex-col gap-4">
-      <label htmlFor="review-name" className="sr-only">
-        نام شما
-      </label>
-      <input
-        id="review-name"
-        type="text"
-        required
-        placeholder="نام شما"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        className={inputClass}
-      />
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate
+      className="mx-auto mt-6 flex max-w-xl flex-col gap-4"
+    >
+      <div>
+        <label htmlFor="review-name" className="sr-only">
+          نام شما
+        </label>
+        <input
+          id="review-name"
+          type="text"
+          placeholder="نام شما"
+          maxLength={REVIEW_NAME_MAX_LENGTH}
+          {...register("name")}
+          {...fieldErrorProps("review-name", errors.name?.message)}
+          className={inputClass}
+        />
+        <FieldError fieldId="review-name" error={errors.name?.message} />
+      </div>
 
       <div
         role="radiogroup"
@@ -99,31 +115,34 @@ export default function ReviewForm({ productId }: { productId?: string }) {
         })}
       </div>
 
-      <label htmlFor="review-comment" className="sr-only">
-        {commentLabel}
-      </label>
-      <textarea
-        id="review-comment"
-        required
-        placeholder={commentLabel}
-        rows={4}
-        value={comment}
-        onChange={(event) => setComment(event.target.value)}
-        className={inputClass}
-      />
+      <div>
+        <label htmlFor="review-comment" className="sr-only">
+          {commentLabel}
+        </label>
+        <textarea
+          id="review-comment"
+          placeholder={commentLabel}
+          rows={4}
+          maxLength={REVIEW_COMMENT_MAX_LENGTH}
+          {...register("comment")}
+          {...fieldErrorProps("review-comment", errors.comment?.message)}
+          className={inputClass}
+        />
+        <FieldError fieldId="review-comment" error={errors.comment?.message} />
+      </div>
 
-      {status === "error" && feedback && (
-        <p role="alert" className="text-center text-sm text-red-600">
-          {feedback}
+      {serverError && (
+        <p role="alert" className="text-center text-sm text-red-600 dark:text-red-400">
+          {serverError}
         </p>
       )}
 
       <button
         type="submit"
-        disabled={status === "submitting"}
+        disabled={isSubmitting}
         className="cursor-pointer rounded bg-sky-600 py-3 text-sm font-bold text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {status === "submitting" ? "در حال ارسال..." : "ثبت نظر"}
+        {isSubmitting ? "در حال ارسال..." : "ثبت نظر"}
       </button>
     </form>
   );

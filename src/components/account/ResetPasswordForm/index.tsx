@@ -1,35 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import type { z } from "zod";
 import { useRouter } from "next/navigation";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import PasswordInput from "@/components/ui/PasswordInput";
+import { resetPasswordFormSchema } from "@/lib/validation";
 
-const resetPasswordSchema = z
-  .object({
-    password: z
-      .string()
-      .min(8, "رمز عبور باید حداقل ۸ کاراکتر باشد.")
-      .max(72, "رمز عبور باید حداکثر ۷۲ کاراکتر باشد."),
-    confirmPassword: z.string().min(1, "تکرار رمز عبور الزامی است."),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "رمز عبور و تکرار آن یکسان نیستند.",
-    path: ["confirmPassword"],
-  });
-
-type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+type ResetPasswordInput = z.input<typeof resetPasswordFormSchema>;
+type ResetPasswordValues = z.output<typeof resetPasswordFormSchema>;
 
 export default function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
+  const id = useId();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema) });
+  } = useForm<ResetPasswordInput, unknown, ResetPasswordValues>({
+    resolver: zodResolver(resetPasswordFormSchema),
+  });
+
+  // A field's id, its react-hook-form binding, and (while it has an error)
+  // aria-invalid plus a link to the message under it.
+  function fieldProps(name: keyof ResetPasswordInput) {
+    const fieldId = `${id}-${name}`;
+    return { id: fieldId, ...register(name), ...fieldErrorProps(fieldId, errors[name]?.message) };
+  }
 
   async function onSubmit({ password }: ResetPasswordValues) {
     setServerError(null);
@@ -60,20 +60,18 @@ export default function ResetPasswordForm({ token }: { token: string }) {
         <PasswordInput
           placeholder="رمز عبور جدید"
           autoComplete="new-password"
-          {...register("password")}
+          {...fieldProps("password")}
         />
-        {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>}
+        <FieldError fieldId={`${id}-password`} error={errors.password?.message} />
       </div>
 
       <div>
         <PasswordInput
           placeholder="تکرار رمز عبور جدید"
           autoComplete="new-password"
-          {...register("confirmPassword")}
+          {...fieldProps("confirmPassword")}
         />
-        {errors.confirmPassword && (
-          <p className="mt-1 text-xs text-red-600">{errors.confirmPassword.message}</p>
-        )}
+        <FieldError fieldId={`${id}-confirmPassword`} error={errors.confirmPassword?.message} />
       </div>
 
       {serverError && <p className="text-sm text-red-600">{serverError}</p>}

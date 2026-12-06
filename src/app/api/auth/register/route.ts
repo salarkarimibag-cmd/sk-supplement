@@ -1,32 +1,25 @@
-import { z } from "zod";
 import { connectToDatabase } from "@/lib/db";
 import { UserModel } from "@/models/User";
 import { hashPassword, createSessionCookie } from "@/lib/auth";
 import { isDuplicateKeyError } from "@/lib/mongoErrors";
 import { getClientIp, getOrSetDeviceId, isRateLimited } from "@/lib/rateLimit";
 import { RegistrationAttemptModel } from "@/models/RegistrationAttempt";
+import { registerSchema } from "@/lib/validation";
 
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 // A household or office sharing one IP can still sign up a few people.
 const RATE_LIMIT_MAX = 5;
 
-const registerSchema = z.object({
-  fullName: z.string().trim().min(1).max(100),
-  // Stored lowercased so "Ali@x.com" and "ali@x.com" are the same account.
-  email: z.string().trim().toLowerCase().pipe(z.email()),
-  phone: z.string().trim().min(10).max(20),
-  // bcrypt only uses the first 72 bytes of a password, so anything longer
-  // would silently be cut short.
-  password: z.string().min(8).max(72),
-});
-
 export async function POST(request: Request) {
+  // The schema is shared with the register form (src/lib/validation.ts). The
+  // phone must be an Iranian mobile number, and is stored as "09xxxxxxxxx"
+  // whichever way it was typed.
   const parsed = registerSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
       {
         message:
-          "همه‌ی فیلدها الزامی هستند؛ ایمیل باید معتبر و رمز عبور بین ۸ تا ۷۲ کاراکتر باشد.",
+          "همه‌ی فیلدها الزامی هستند؛ ایمیل و شماره موبایل باید معتبر و رمز عبور بین ۸ تا ۷۲ کاراکتر باشد.",
       },
       { status: 400 }
     );

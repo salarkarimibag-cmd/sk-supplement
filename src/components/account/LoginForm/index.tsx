@@ -1,28 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import type { z } from "zod";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import PasswordInput from "@/components/ui/PasswordInput";
+import { loginFormSchema } from "@/lib/validation";
 
-const loginSchema = z.object({
-  email: z.string().min(1, "ایمیل الزامی است.").email("ایمیل نامعتبر است."),
-  password: z.string().min(1, "رمز عبور الزامی است."),
-});
-
-type LoginValues = z.infer<typeof loginSchema>;
+type LoginInput = z.input<typeof loginFormSchema>;
+type LoginValues = z.output<typeof loginFormSchema>;
 
 export default function LoginForm({ redirectTo }: { redirectTo: string }) {
   const router = useRouter();
+  const id = useId();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
+  } = useForm<LoginInput, unknown, LoginValues>({ resolver: zodResolver(loginFormSchema) });
+
+  // A field's id, its react-hook-form binding, and (while it has an error)
+  // aria-invalid plus a link to the message under it.
+  function fieldProps(name: keyof LoginInput) {
+    const fieldId = `${id}-${name}`;
+    return { id: fieldId, ...register(name), ...fieldErrorProps(fieldId, errors[name]?.message) };
+  }
 
   async function onSubmit(values: LoginValues) {
     setServerError(null);
@@ -54,17 +60,20 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
           <input
             type="email"
             placeholder="ایمیل"
-            {...register("email")}
-            className="w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 dark:border-zinc-700 dark:bg-zinc-900"
+            autoComplete="email"
+            {...fieldProps("email")}
+            className="w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500"
           />
-          {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
+          <FieldError fieldId={`${id}-email`} error={errors.email?.message} />
         </div>
 
         <div>
-          <PasswordInput placeholder="رمز عبور" {...register("password")} />
-          {errors.password && (
-            <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
-          )}
+          <PasswordInput
+            placeholder="رمز عبور"
+            autoComplete="current-password"
+            {...fieldProps("password")}
+          />
+          <FieldError fieldId={`${id}-password`} error={errors.password?.message} />
           <Link
             href="/account/forgot-password"
             className="mt-2 inline-block text-xs text-sky-600 hover:underline"

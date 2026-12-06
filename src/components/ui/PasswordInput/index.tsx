@@ -17,7 +17,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(function 
         {...props}
         ref={ref}
         type={visible ? "text" : "password"}
-        className="w-full rounded border border-zinc-300 px-4 py-3 pe-11 text-sm outline-none focus:border-sky-600 dark:border-zinc-700 dark:bg-zinc-900"
+        className="w-full rounded border border-zinc-300 px-4 py-3 pe-11 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500"
       />
       <button
         type="button"

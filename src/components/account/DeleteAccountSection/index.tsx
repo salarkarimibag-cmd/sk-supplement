@@ -3,15 +3,13 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import type { z } from "zod";
 import { useRouter } from "next/navigation";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import PasswordInput from "@/components/ui/PasswordInput";
+import { deleteAccountFormSchema } from "@/lib/validation";
 
-const deleteAccountSchema = z.object({
-  password: z.string().min(1, "رمز عبور الزامی است."),
-});
-
-type DeleteAccountValues = z.infer<typeof deleteAccountSchema>;
+type DeleteAccountValues = z.infer<typeof deleteAccountFormSchema>;
 
 export default function DeleteAccountSection() {
   const router = useRouter();
@@ -21,7 +19,7 @@ export default function DeleteAccountSection() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<DeleteAccountValues>({ resolver: zodResolver(deleteAccountSchema) });
+  } = useForm<DeleteAccountValues>({ resolver: zodResolver(deleteAccountFormSchema) });
 
   async function onSubmit({ password }: DeleteAccountValues) {
     setServerError(null);
@@ -79,8 +77,9 @@ export default function DeleteAccountSection() {
           id="delete-account-password"
           autoComplete="current-password"
           {...register("password")}
+          {...fieldErrorProps("delete-account-password", errors.password?.message)}
         />
-        {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>}
+        <FieldError fieldId="delete-account-password" error={errors.password?.message} />
       </div>
 
       {serverError && <p className="text-sm text-red-600">{serverError}</p>}
