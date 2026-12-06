@@ -1,39 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import type { z } from "zod";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import PasswordInput from "@/components/ui/PasswordInput";
+import { registerFormSchema } from "@/lib/validation";
 
-const registerSchema = z
-  .object({
-    fullName: z.string().min(1, "نام و نام خانوادگی الزامی است."),
-    email: z.string().min(1, "ایمیل الزامی است.").email("ایمیل نامعتبر است."),
-    phone: z.string().min(10, "شماره موبایل نامعتبر است."),
-    password: z
-      .string()
-      .min(8, "رمز عبور باید حداقل ۸ کاراکتر باشد.")
-      .max(72, "رمز عبور باید حداکثر ۷۲ کاراکتر باشد."),
-    confirmPassword: z.string().min(1, "تکرار رمز عبور الزامی است."),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "رمز عبور و تکرار آن یکسان نیستند.",
-    path: ["confirmPassword"],
-  });
+const inputClass =
+  "w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
 
-type RegisterValues = z.infer<typeof registerSchema>;
+// The form holds what was typed (input); onSubmit gets it validated and
+// normalized (output), e.g. the mobile number as "09xxxxxxxxx".
+type RegisterInput = z.input<typeof registerFormSchema>;
+type RegisterValues = z.output<typeof registerFormSchema>;
 
 export default function RegisterForm({ redirectTo }: { redirectTo: string }) {
   const router = useRouter();
+  const id = useId();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<RegisterValues>({ resolver: zodResolver(registerSchema) });
+  } = useForm<RegisterInput, unknown, RegisterValues>({
+    resolver: zodResolver(registerFormSchema),
+  });
+
+  // A field's id, its react-hook-form binding, and (while it has an error)
+  // aria-invalid plus a link to the message under it.
+  function fieldProps(name: keyof RegisterInput) {
+    const fieldId = `${id}-${name}`;
+    return { id: fieldId, ...register(name), ...fieldErrorProps(fieldId, errors[name]?.message) };
+  }
 
   async function onSubmit(values: RegisterValues) {
     setServerError(null);
@@ -70,46 +72,51 @@ export default function RegisterForm({ redirectTo }: { redirectTo: string }) {
           <input
             type="text"
             placeholder="نام و نام خانوادگی"
-            {...register("fullName")}
-            className="w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 dark:border-zinc-700 dark:bg-zinc-900"
+            autoComplete="name"
+            {...fieldProps("fullName")}
+            className={inputClass}
           />
-          {errors.fullName && (
-            <p className="mt-1 text-xs text-red-600">{errors.fullName.message}</p>
-          )}
+          <FieldError fieldId={`${id}-fullName`} error={errors.fullName?.message} />
         </div>
 
         <div>
           <input
             type="email"
             placeholder="ایمیل"
-            {...register("email")}
-            className="w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 dark:border-zinc-700 dark:bg-zinc-900"
+            autoComplete="email"
+            {...fieldProps("email")}
+            className={inputClass}
           />
-          {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
+          <FieldError fieldId={`${id}-email`} error={errors.email?.message} />
         </div>
 
         <div>
           <input
             type="tel"
             placeholder="شماره موبایل"
-            {...register("phone")}
-            className="w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 dark:border-zinc-700 dark:bg-zinc-900"
+            autoComplete="tel"
+            {...fieldProps("phone")}
+            className={inputClass}
           />
-          {errors.phone && <p className="mt-1 text-xs text-red-600">{errors.phone.message}</p>}
+          <FieldError fieldId={`${id}-phone`} error={errors.phone?.message} />
         </div>
 
         <div>
-          <PasswordInput placeholder="رمز عبور (حداقل ۸ کاراکتر)" {...register("password")} />
-          {errors.password && (
-            <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
-          )}
+          <PasswordInput
+            placeholder="رمز عبور (حداقل ۸ کاراکتر)"
+            autoComplete="new-password"
+            {...fieldProps("password")}
+          />
+          <FieldError fieldId={`${id}-password`} error={errors.password?.message} />
         </div>
 
         <div>
-          <PasswordInput placeholder="تکرار رمز عبور" {...register("confirmPassword")} />
-          {errors.confirmPassword && (
-            <p className="mt-1 text-xs text-red-600">{errors.confirmPassword.message}</p>
-          )}
+          <PasswordInput
+            placeholder="تکرار رمز عبور"
+            autoComplete="new-password"
+            {...fieldProps("confirmPassword")}
+          />
+          <FieldError fieldId={`${id}-confirmPassword`} error={errors.confirmPassword?.message} />
         </div>
 
         {serverError && <p className="text-sm text-red-600">{serverError}</p>}

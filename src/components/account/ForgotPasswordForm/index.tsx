@@ -1,25 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import type { z } from "zod";
 import Link from "next/link";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { forgotPasswordFormSchema } from "@/lib/validation";
 
-const forgotPasswordSchema = z.object({
-  email: z.string().min(1, "ایمیل الزامی است.").email("ایمیل نامعتبر است."),
-});
-
-type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+type ForgotPasswordInput = z.input<typeof forgotPasswordFormSchema>;
+type ForgotPasswordValues = z.output<typeof forgotPasswordFormSchema>;
 
 export default function ForgotPasswordForm() {
+  const emailId = `${useId()}-email`;
   const [serverError, setServerError] = useState<string | null>(null);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<ForgotPasswordValues>({ resolver: zodResolver(forgotPasswordSchema) });
+  } = useForm<ForgotPasswordInput, unknown, ForgotPasswordValues>({
+    resolver: zodResolver(forgotPasswordFormSchema),
+  });
 
   async function onSubmit(values: ForgotPasswordValues) {
     setServerError(null);
@@ -64,13 +66,15 @@ export default function ForgotPasswordForm() {
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 flex flex-col gap-4">
         <div>
           <input
+            id={emailId}
             type="email"
             placeholder="ایمیل"
             autoComplete="email"
             {...register("email")}
-            className="w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 dark:border-zinc-700 dark:bg-zinc-900"
+            {...fieldErrorProps(emailId, errors.email?.message)}
+            className="w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500"
           />
-          {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
+          <FieldError fieldId={emailId} error={errors.email?.message} />
         </div>
 
         {serverError && <p className="text-sm text-red-600">{serverError}</p>}

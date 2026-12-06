@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import { RETURN_REASONS, returnRequestSchema, type ReturnReason } from "@/lib/returnRequest";
 
 // The form's own values before zod fills in defaults (details may be absent).
@@ -93,6 +94,7 @@ export default function ReturnRequestForm({
           id={reasonId}
           defaultValue=""
           {...register("reason")}
+          {...fieldErrorProps(reasonId, errors.reason?.message)}
           className="w-full rounded border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
         >
           <option value="" disabled>
@@ -104,7 +106,7 @@ export default function ReturnRequestForm({
             </option>
           ))}
         </select>
-        {errors.reason && <p className="mt-1 text-xs text-red-600">{errors.reason.message}</p>}
+        <FieldError fieldId={reasonId} error={errors.reason?.message} />
       </div>
 
       <div>
@@ -116,9 +118,10 @@ export default function ReturnRequestForm({
           rows={3}
           maxLength={1000}
           {...register("details")}
+          {...fieldErrorProps(detailsId, errors.details?.message)}
           className="w-full rounded border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
         />
-        {errors.details && <p className="mt-1 text-xs text-red-600">{errors.details.message}</p>}
+        <FieldError fieldId={detailsId} error={errors.details?.message} />
       </div>
 
       {serverError && <p className="text-red-600">{serverError}</p>}

@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { CreditCard, Landmark, ShoppingBag } from "lucide-react";
 import BankCard from "@/components/checkout/BankCard";
 import Collapsible from "@/components/ui/Collapsible";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import { useCart } from "@/context/CartContext";
 import { cardTransferSchema, type ShopCard } from "@/lib/cardPayment";
 import {
@@ -20,7 +21,7 @@ import {
   contactSchema,
   shippingAddressSchema,
 } from "@/lib/checkoutFields";
-import { EMAIL_MAX_LENGTH } from "@/lib/publicForms";
+import { EMAIL_MAX_LENGTH } from "@/lib/validation";
 import type { CartCatalogEntry } from "@/lib/cartSync";
 import { SALES_CLOSED_MESSAGE, SALES_OPEN } from "@/lib/sales";
 import { MAX_PER_ORDER } from "@/lib/stock";
@@ -66,7 +67,7 @@ type CheckoutValues = z.infer<typeof checkoutSchema>;
 type TextFieldName = Exclude<keyof CheckoutValues, "paymentMethod" | "acceptedTerms">;
 
 const inputClass =
-  "w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900";
+  "w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
 
 /**
  * A visible label above its input, and the error under it. A placeholder
@@ -92,11 +93,7 @@ function Field({
         {label}
       </label>
       {children}
-      {error && (
-        <p id={`${id}-error`} className="mt-1 text-xs text-red-600">
-          {error}
-        </p>
-      )}
+      <FieldError fieldId={id} error={error} />
     </div>
   );
 }
@@ -181,12 +178,10 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
   // and, while it has an error, aria-invalid plus a link to the error text
   // so screen readers announce it with the field.
   function fieldProps(name: TextFieldName) {
-    const hasError = Boolean(errors[name]);
     return {
       id: name,
       ...register(name),
-      "aria-invalid": hasError || undefined,
-      "aria-describedby": hasError ? `${name}-error` : undefined,
+      ...fieldErrorProps(name, errors[name]?.message),
       className: inputClass,
     };
   }
