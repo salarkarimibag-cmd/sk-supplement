@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { endOfTehranDay } from "@/lib/discounts";
+import { VALIDATION_MESSAGES } from "@/lib/validation";
+
+/** The longest note the admin can write when turning a return down (also the field's maxLength). */
+export const REJECTION_NOTE_MAX_LENGTH = 500;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TEHRAN_OFFSET_MS = 3.5 * 60 * 60 * 1000;
@@ -32,8 +36,14 @@ export const returnRequestSchema = z
 export type ReturnRequestInput = z.infer<typeof returnRequestSchema>;
 
 /** The admin's reason for turning a request down; the customer is emailed it. */
+// The Persian messages are what the admin's order form shows under the field.
 export const rejectReturnSchema = z.object({
-  note: z.string().trim().min(3).max(500),
+  note: z
+    .string(VALIDATION_MESSAGES.required)
+    .trim()
+    .min(1, VALIDATION_MESSAGES.required)
+    .min(3, "دلیل باید حداقل ۳ حرف باشد")
+    .max(REJECTION_NOTE_MAX_LENGTH, VALIDATION_MESSAGES.tooLong),
 });
 
 /**

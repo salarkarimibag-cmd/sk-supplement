@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   calculateDiscountAmount,
   checkDiscount,
+  discountFormSchema,
   discountInputSchema,
   endOfTehranDay,
   formatDiscountValue,
@@ -275,5 +276,60 @@ describe("formatDiscountValue", () => {
 
   it("shows a fixed code as Toman with grouped Persian digits", () => {
     expect(formatDiscountValue({ type: "fixed", value: 50000 })).toBe("۵۰٬۰۰۰ تومان");
+  });
+});
+
+describe("discountFormSchema", () => {
+  // The admin form's fields as typed: numbers as text, "" for "not set".
+  const form = {
+    code: " welcome10 ",
+    type: "percent" as "percent" | "fixed",
+    value: "۱۰",
+    active: true,
+    expiresAt: "",
+    maxUses: "",
+    minSubtotal: "",
+    firstOrderOnly: false,
+  };
+
+  /** The message under each invalid field: its first one, as react-hook-form shows. */
+  function fieldMessages(values: Partial<typeof form>) {
+    const result = discountFormSchema.safeParse({ ...form, ...values });
+    const messages: Record<string, string> = {};
+    for (const issue of result.error?.issues ?? []) {
+      messages[String(issue.path[0])] ??= issue.message;
+    }
+    return messages;
+  }
+
+  it("turns the typed text into what the API takes", () => {
+    expect(discountFormSchema.parse({ ...form, maxUses: "50", expiresAt: "2027-01-31" })).toEqual({
+      code: "WELCOME10",
+      type: "percent",
+      value: 10,
+      active: true,
+      expiresAt: "2027-01-31",
+      maxUses: 50,
+      minSubtotal: null,
+      firstOrderOnly: false,
+    });
+  });
+
+  it("says what is missing or not a whole number", () => {
+    expect(fieldMessages({ code: "", value: "" })).toEqual({
+      code: "این فیلد الزامی است",
+      value: "این فیلد الزامی است",
+    });
+    expect(fieldMessages({ maxUses: "1.5" })).toEqual({ maxUses: "لطفاً یک عدد صحیح وارد کنید" });
+  });
+
+  it("shows the server's own rules under the right field", () => {
+    expect(fieldMessages({ value: "100" })).toEqual({
+      value: "تخفیف درصدی باید بین ۱ تا ۹۹ درصد باشد.",
+    });
+    expect(fieldMessages({ type: "fixed", value: "50000", minSubtotal: "40000" })).toEqual({
+      minSubtotal: "حداقل مبلغ خرید باید از مبلغ تخفیف بیشتر باشد.",
+    });
+    expect(fieldMessages({ code: "ab" })).toHaveProperty("code");
   });
 });

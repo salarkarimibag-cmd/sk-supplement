@@ -14,6 +14,7 @@ export const VALIDATION_MESSAGES = {
   passwordTooLong: "رمز عبور باید حداکثر ۷۲ کاراکتر باشد",
   passwordMismatch: "رمز عبور و تکرار آن یکسان نیستند",
   tooLong: "متن واردشده بیش از حد طولانی است",
+  wholeNumber: "لطفاً یک عدد صحیح وارد کنید",
 } as const;
 
 // The longest an email address can be (RFC 5321).
@@ -50,6 +51,35 @@ export function requiredText(maxLength: number) {
     .trim()
     .min(1, VALIDATION_MESSAGES.required)
     .max(maxLength, VALIDATION_MESSAGES.tooLong);
+}
+
+/** Text that may be left blank, up to a length. */
+export function optionalText(maxLength: number) {
+  return z.string().trim().max(maxLength, VALIDATION_MESSAGES.tooLong);
+}
+
+// Number fields hold text ("12", or "۱۲" typed with a Persian keyboard), so
+// these turn it into a number for the API, or report it in Persian.
+
+/** A required whole number (0 or more). */
+export function wholeNumberText() {
+  return z
+    .string(VALIDATION_MESSAGES.required)
+    .trim()
+    .min(1, VALIDATION_MESSAGES.required)
+    .transform(toEnglishDigits)
+    .pipe(z.string().regex(/^\d+$/, VALIDATION_MESSAGES.wholeNumber))
+    .transform(Number);
+}
+
+/** A whole number that may be left blank; blank becomes null ("not set"). */
+export function optionalWholeNumberText() {
+  return z
+    .string()
+    .trim()
+    .transform(toEnglishDigits)
+    .pipe(z.string().regex(/^\d*$/, VALIDATION_MESSAGES.wholeNumber))
+    .transform((value) => (value === "" ? null : Number(value)));
 }
 
 /** Trimmed and lowercased, so "Ali@x.com " and "ali@x.com" are the same address. */

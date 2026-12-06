@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { DiscountCode } from "@/models/DiscountCode";
 import { PAID_ORDER_STATUSES } from "@/lib/orderStatus";
+import {
+  VALIDATION_MESSAGES,
+  optionalWholeNumberText,
+  wholeNumberText,
+} from "@/lib/validation";
 
 export type DiscountCheckResult =
   | { valid: true; code: string; discountAmount: number }
@@ -168,3 +173,30 @@ export const discountInputSchema = z
   );
 
 export type DiscountInput = z.infer<typeof discountInputSchema>;
+
+/**
+ * The admin discount form: what was typed (text in the number fields, ""
+ * for no expiry) turned into what the API takes, then checked with
+ * discountInputSchema itself, so the form shows the server's own rules
+ * (e.g. a percent must be 1–99) under the right field before sending.
+ */
+export const discountFormSchema = z
+  .object({
+    code: z.string().trim().min(1, VALIDATION_MESSAGES.required),
+    type: z.enum(["percent", "fixed"]),
+    value: wholeNumberText(),
+    active: z.boolean(),
+    expiresAt: z.string().transform((value) => value || null),
+    maxUses: optionalWholeNumberText(),
+    minSubtotal: optionalWholeNumberText(),
+    firstOrderOnly: z.boolean(),
+  })
+  .transform((values, ctx) => {
+    const result = discountInputSchema.safeParse(values);
+    if (result.success) return result.data;
+    // Each of the server's messages goes under the field it is about.
+    for (const issue of result.error.issues) {
+      ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
+    }
+    return z.NEVER;
+  });

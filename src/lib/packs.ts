@@ -8,7 +8,7 @@ export const PACKS_CATEGORY = {
 };
 
 /** The most products one pack can list. */
-const MAX_PACK_PRODUCTS = 10;
+export const MAX_PACK_PRODUCTS = 10;
 
 // The same id format as productCreateSchema, since these point at product ids.
 export const packContentsSchema = z.object({

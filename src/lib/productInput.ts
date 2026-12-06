@@ -1,4 +1,12 @@
 import { z } from "zod";
+import { MAX_PACK_PRODUCTS, parsePackProductIds } from "@/lib/packs";
+import { parseNutritionFacts } from "@/lib/productDetails";
+import {
+  VALIDATION_MESSAGES,
+  optionalText,
+  requiredText,
+  wholeNumberText,
+} from "@/lib/validation";
 
 // Lowercase words joined by hyphens, like "on-gold-standard-whey": both
 // appear in URLs, so nothing that would need escaping there.
@@ -58,3 +66,76 @@ export function productInputErrorMessage(error: z.ZodError): string {
   const field = error.issues[0]?.path[0];
   return (field !== undefined && FIELD_MESSAGES[String(field)]) || "اطلاعات محصول نامعتبر است.";
 }
+
+// --- The admin product form ---
+
+/** Required, and lowercase words joined by hyphens (an id or a slug). */
+function slugText(formatMessage: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, VALIDATION_MESSAGES.required)
+    .max(100, formatMessage)
+    .regex(slugPattern, formatMessage);
+}
+
+const NUTRITION_LIMITS_MESSAGE =
+  "ارزش غذایی حداکثر ۴۰ خط است؛ هر عنوان حداکثر ۶۰ و هر مقدار حداکثر ۴۰ حرف.";
+
+/**
+ * What the admin product form holds (text in every field) turned into what
+ * the products API takes, with each rule's Persian message reported under
+ * its own field. The limits are the API's (productCreateSchema,
+ * productDetailsSchema, productGroupSchema, packContentsSchema), so what
+ * passes here passes there; the server still checks everything again.
+ */
+export const productFormSchema = z.object({
+  id: slugText(FIELD_MESSAGES.id),
+  name: requiredText(200),
+  slug: slugText(FIELD_MESSAGES.slug),
+  categorySlug: z.string().min(1, FIELD_MESSAGES.categorySlug),
+  price: wholeNumberText().pipe(z.number().positive(FIELD_MESSAGES.price)),
+  stock: wholeNumberText(),
+  flavor: optionalText(60),
+  size: optionalText(60),
+  brand: optionalText(60),
+  imageUrl: requiredText(500).regex(/^\/\S+$/, FIELD_MESSAGES.imageUrl),
+  groupSlug: optionalText(60).regex(
+    /^([a-z0-9]+(-[a-z0-9]+)*)?$/,
+    "گروه باید با حروف انگلیسی کوچک، عدد و خط تیره باشد (مثلاً whey-isolate)."
+  ),
+  // "on1, on2" → ["on1", "on2"]; see parsePackProductIds.
+  packProductIds: z
+    .string()
+    .transform(parsePackProductIds)
+    .pipe(
+      z
+        .array(
+          z
+            .string()
+            .regex(slugPattern, "شناسه‌ها باید با حروف انگلیسی کوچک، عدد و خط تیره باشند (مثلاً on1, on2).")
+        )
+        .max(MAX_PACK_PRODUCTS, `یک پک حداکثر ${MAX_PACK_PRODUCTS.toLocaleString("fa-IR")} محصول دارد.`)
+    ),
+  description: optionalText(5000),
+  servingSize: optionalText(100),
+  // One "label: amount" per line → [{ label, amount }]; see parseNutritionFacts.
+  nutritionFacts: z.string().transform((text, ctx) => {
+    const { facts, invalidLines } = parseNutritionFacts(text);
+    if (invalidLines.length > 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: `این خطوط باید به شکل «عنوان: مقدار» باشند: ${invalidLines.join("، ")}`,
+      });
+      return z.NEVER;
+    }
+    if (facts.length > 40 || facts.some((fact) => fact.label.length > 60 || fact.amount.length > 40)) {
+      ctx.addIssue({ code: "custom", message: NUTRITION_LIMITS_MESSAGE });
+      return z.NEVER;
+    }
+    return facts;
+  }),
+  usage: optionalText(2000),
+  warnings: optionalText(2000),
+  manufacturerClaims: optionalText(2000),
+});

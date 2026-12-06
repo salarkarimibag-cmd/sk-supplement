@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import {
-  formatNutritionFacts,
-  parseNutritionFacts,
-  type NutritionFact,
-} from "@/lib/productDetails";
-import { parsePackProductIds } from "@/lib/packs";
+import { useId, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { formatNutritionFacts, type NutritionFact } from "@/lib/productDetails";
+import { productFormSchema } from "@/lib/productInput";
 
 interface ProductItem {
   id: string;
@@ -34,28 +34,11 @@ interface CategoryOption {
   title: string;
 }
 
-interface FormState {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  price: string;
-  categorySlug: string;
-  imageUrl: string;
-  brand: string;
-  stock: string;
-  flavor: string;
-  size: string;
-  groupSlug: string;
-  servingSize: string;
-  /** One "label: amount" per line; see parseNutritionFacts. */
-  nutritionFacts: string;
-  usage: string;
-  warnings: string;
-  manufacturerClaims: string;
-  /** Product ids separated by commas; see parsePackProductIds. */
-  packProductIds: string;
-}
+// What the fields hold (all text; nutrition facts one "label: amount" per
+// line, pack contents "on1, on2"), and what productFormSchema turns it into
+// for the API.
+type FormState = z.input<typeof productFormSchema>;
+type ProductPayload = z.output<typeof productFormSchema>;
 
 function emptyForm(defaultCategorySlug: string): FormState {
   return {
@@ -81,7 +64,7 @@ function emptyForm(defaultCategorySlug: string): FormState {
 }
 
 const inputClass =
-  "w-full rounded border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-sky-600 dark:border-zinc-700 dark:bg-zinc-900";
+  "w-full rounded border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
 
 export default function ProductManager({
   initialProducts,
@@ -91,15 +74,37 @@ export default function ProductManager({
   categoryOptions: CategoryOption[];
 }) {
   const defaultCategorySlug = categoryOptions[0]?.slug ?? "";
+  const formId = useId();
   const [products, setProducts] = useState(initialProducts);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm(defaultCategorySlug));
+  // An error from the server (e.g. a duplicate slug); field errors come from the schema.
   const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<FormState, unknown, ProductPayload>({
+    resolver: zodResolver(productFormSchema),
+    defaultValues: emptyForm(defaultCategorySlug),
+  });
+
+  // A field's id, its react-hook-form binding, and (while it has an error)
+  // aria-invalid plus a link to the message under it.
+  function fieldProps(name: keyof FormState) {
+    const fieldId = `${formId}-${name}`;
+    return { id: fieldId, ...register(name), ...fieldErrorProps(fieldId, errors[name]?.message) };
+  }
+
+  /** The message under a field. */
+  function errorFor(name: keyof FormState) {
+    return <FieldError fieldId={`${formId}-${name}`} error={errors[name]?.message} />;
+  }
 
   function startEdit(item: ProductItem) {
     setEditingId(item.id);
-    setForm({
+    // reset() fills the form with the product and clears old error messages.
+    reset({
       id: item.id,
       name: item.name,
       slug: item.slug,
@@ -124,58 +129,14 @@ export default function ProductManager({
 
   function cancelEdit() {
     setEditingId(null);
-    setForm(emptyForm(defaultCategorySlug));
+    reset(emptyForm(defaultCategorySlug));
     setError(null);
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // Runs only when every field passed productFormSchema; `payload` is
+  // already trimmed and converted (numbers, nutrition facts, pack ids).
+  async function onSubmit(payload: ProductPayload) {
     setError(null);
-
-    if (
-      (!editingId && !form.id.trim()) ||
-      !form.name.trim() ||
-      !form.slug.trim() ||
-      !form.price ||
-      Number(form.price) <= 0 ||
-      !form.categorySlug ||
-      !form.imageUrl.trim() ||
-      !form.stock
-    ) {
-      setError("شناسه، نام، اسلاگ، قیمت، دسته‌بندی، تصویر و موجودی الزامی هستند.");
-      return;
-    }
-
-    const nutrition = parseNutritionFacts(form.nutritionFacts);
-    if (nutrition.invalidLines.length > 0) {
-      setError(
-        `این خطوط ارزش غذایی باید به شکل «عنوان: مقدار» باشند: ${nutrition.invalidLines.join("، ")}`
-      );
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    const payload = {
-      id: form.id.trim(),
-      name: form.name.trim(),
-      slug: form.slug.trim(),
-      description: form.description.trim(),
-      price: Number(form.price),
-      categorySlug: form.categorySlug,
-      imageUrl: form.imageUrl.trim(),
-      brand: form.brand.trim(),
-      stock: Number(form.stock),
-      flavor: form.flavor.trim(),
-      size: form.size.trim(),
-      groupSlug: form.groupSlug.trim(),
-      servingSize: form.servingSize.trim(),
-      nutritionFacts: nutrition.facts,
-      usage: form.usage.trim(),
-      warnings: form.warnings.trim(),
-      manufacturerClaims: form.manufacturerClaims.trim(),
-      packProductIds: parsePackProductIds(form.packProductIds),
-    };
 
     try {
       const response = await fetch(
@@ -222,8 +183,6 @@ export default function ProductManager({
       cancelEdit();
     } catch {
       setError("خطایی رخ داد. دوباره تلاش کنید.");
-    } finally {
-      setIsSubmitting(false);
     }
   }
 
@@ -244,157 +203,188 @@ export default function ProductManager({
   return (
     <div className="mt-8">
       <form
-        onSubmit={handleSubmit}
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
         className="grid grid-cols-2 gap-3 rounded border border-zinc-200 p-4 dark:border-zinc-800 sm:grid-cols-4"
       >
-        <input
-          type="text"
-          placeholder="شناسه (مثلاً p5)"
-          value={form.id}
-          disabled={!!editingId}
-          onChange={(event) => setForm({ ...form, id: event.target.value })}
-          className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-60`}
-        />
-        <input
-          type="text"
-          placeholder="نام محصول"
-          value={form.name}
-          onChange={(event) => setForm({ ...form, name: event.target.value })}
-          className={inputClass}
-        />
-        <input
-          type="text"
-          placeholder="اسلاگ (whey-protein-isolate)"
-          value={form.slug}
-          onChange={(event) => setForm({ ...form, slug: event.target.value })}
-          className={inputClass}
-        />
-        <select
-          value={form.categorySlug}
-          onChange={(event) => setForm({ ...form, categorySlug: event.target.value })}
-          className={inputClass}
-        >
-          {categoryOptions.map((category) => (
-            <option key={category.slug} value={category.slug}>
-              {category.title}
-            </option>
-          ))}
-        </select>
+        <div>
+          <input
+            type="text"
+            placeholder="شناسه (مثلاً p5)"
+            // Read-only, not disabled, while editing: the id can't change,
+            // and a disabled field would be left out of the form's values.
+            readOnly={!!editingId}
+            {...fieldProps("id")}
+            className={`${inputClass} read-only:cursor-not-allowed read-only:opacity-60`}
+          />
+          {errorFor("id")}
+        </div>
+        <div>
+          <input type="text" placeholder="نام محصول" {...fieldProps("name")} className={inputClass} />
+          {errorFor("name")}
+        </div>
+        <div>
+          <input
+            type="text"
+            placeholder="اسلاگ (whey-protein-isolate)"
+            {...fieldProps("slug")}
+            className={inputClass}
+          />
+          {errorFor("slug")}
+        </div>
+        <div>
+          <select {...fieldProps("categorySlug")} className={inputClass}>
+            {categoryOptions.map((category) => (
+              <option key={category.slug} value={category.slug}>
+                {category.title}
+              </option>
+            ))}
+          </select>
+          {errorFor("categorySlug")}
+        </div>
 
-        <input
-          type="number"
-          min={1}
-          placeholder="قیمت (تومان)"
-          value={form.price}
-          onChange={(event) => setForm({ ...form, price: event.target.value })}
-          className={inputClass}
-        />
-        <input
-          type="number"
-          min={0}
-          placeholder="موجودی"
-          value={form.stock}
-          onChange={(event) => setForm({ ...form, stock: event.target.value })}
-          className={inputClass}
-        />
-        <input
-          type="text"
-          placeholder="طعم (اختیاری)"
-          value={form.flavor}
-          onChange={(event) => setForm({ ...form, flavor: event.target.value })}
-          className={inputClass}
-        />
-        <input
-          type="text"
-          placeholder="سایز (اختیاری)"
-          value={form.size}
-          onChange={(event) => setForm({ ...form, size: event.target.value })}
-          className={inputClass}
-        />
+        <div>
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="قیمت (تومان)"
+            {...fieldProps("price")}
+            className={inputClass}
+          />
+          {errorFor("price")}
+        </div>
+        <div>
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="موجودی"
+            {...fieldProps("stock")}
+            className={inputClass}
+          />
+          {errorFor("stock")}
+        </div>
+        <div>
+          <input
+            type="text"
+            placeholder="طعم (اختیاری)"
+            {...fieldProps("flavor")}
+            className={inputClass}
+          />
+          {errorFor("flavor")}
+        </div>
+        <div>
+          <input
+            type="text"
+            placeholder="سایز (اختیاری)"
+            {...fieldProps("size")}
+            className={inputClass}
+          />
+          {errorFor("size")}
+        </div>
 
-        <input
-          type="text"
-          placeholder="برند (اختیاری)"
-          value={form.brand}
-          onChange={(event) => setForm({ ...form, brand: event.target.value })}
-          className={`col-span-2 sm:col-span-1 ${inputClass}`}
-        />
-        <input
-          type="text"
-          placeholder="مسیر تصویر (/images/product.webp)"
-          value={form.imageUrl}
-          onChange={(event) => setForm({ ...form, imageUrl: event.target.value })}
-          className={`col-span-2 sm:col-span-3 ${inputClass}`}
-        />
-        <input
-          type="text"
-          dir="ltr"
-          placeholder="گروه طعم/سایز (اختیاری، مثلاً whey-isolate)"
-          title="محصولاتی که گروه یکسان دارند، طعم‌ها و سایزهای یک محصول حساب می‌شوند."
-          value={form.groupSlug}
-          onChange={(event) => setForm({ ...form, groupSlug: event.target.value })}
-          className={`col-span-2 sm:col-span-4 text-end placeholder:text-end ${inputClass}`}
-        />
-        <input
-          type="text"
-          dir="ltr"
-          placeholder="محتویات پک ترکیبی (اختیاری، شناسه‌ی محصولات، مثلاً on1, on2)"
-          title="فقط برای پک‌ها: محصولات داخل پک، با ویرگول جدا شده. فروش پک از موجودی این محصولات کم می‌کند و با تمام شدن هر کدام پک ناموجود می‌شود. موجودی خود پک فقط سقف تعداد فروش آن است."
-          value={form.packProductIds}
-          onChange={(event) => setForm({ ...form, packProductIds: event.target.value })}
-          className={`col-span-2 sm:col-span-4 text-end placeholder:text-end ${inputClass}`}
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <input
+            type="text"
+            placeholder="برند (اختیاری)"
+            {...fieldProps("brand")}
+            className={inputClass}
+          />
+          {errorFor("brand")}
+        </div>
+        <div className="col-span-2 sm:col-span-3">
+          <input
+            type="text"
+            placeholder="مسیر تصویر (/images/product.webp)"
+            {...fieldProps("imageUrl")}
+            className={inputClass}
+          />
+          {errorFor("imageUrl")}
+        </div>
+        <div className="col-span-2 sm:col-span-4">
+          <input
+            type="text"
+            dir="ltr"
+            placeholder="گروه طعم/سایز (اختیاری، مثلاً whey-isolate)"
+            title="محصولاتی که گروه یکسان دارند، طعم‌ها و سایزهای یک محصول حساب می‌شوند."
+            {...fieldProps("groupSlug")}
+            className={`text-end placeholder:text-end ${inputClass}`}
+          />
+          {errorFor("groupSlug")}
+        </div>
+        <div className="col-span-2 sm:col-span-4">
+          <input
+            type="text"
+            dir="ltr"
+            placeholder="محتویات پک ترکیبی (اختیاری، شناسه‌ی محصولات، مثلاً on1, on2)"
+            title="فقط برای پک‌ها: محصولات داخل پک، با ویرگول جدا شده. فروش پک از موجودی این محصولات کم می‌کند و با تمام شدن هر کدام پک ناموجود می‌شود. موجودی خود پک فقط سقف تعداد فروش آن است."
+            {...fieldProps("packProductIds")}
+            className={`text-end placeholder:text-end ${inputClass}`}
+          />
+          {errorFor("packProductIds")}
+        </div>
 
-        <textarea
-          placeholder="توضیحات"
-          value={form.description}
-          onChange={(event) => setForm({ ...form, description: event.target.value })}
-          rows={4}
-          className={`col-span-2 sm:col-span-4 ${inputClass}`}
-        />
+        <div className="col-span-2 sm:col-span-4">
+          <textarea
+            placeholder="توضیحات"
+            rows={4}
+            {...fieldProps("description")}
+            className={inputClass}
+          />
+          {errorFor("description")}
+        </div>
 
         <fieldset className="col-span-2 grid grid-cols-1 gap-3 sm:col-span-4 sm:grid-cols-2">
           <legend className="mb-1 text-sm font-semibold text-zinc-500">
             ارزش غذایی و روش مصرف (اختیاری)
           </legend>
-          <input
-            type="text"
-            placeholder="هر وعده (مثلاً ۱ اسکوپ، ۳۳ گرم)"
-            value={form.servingSize}
-            onChange={(event) => setForm({ ...form, servingSize: event.target.value })}
-            className={`sm:col-span-2 ${inputClass}`}
-          />
-          <textarea
-            placeholder={"ارزش غذایی، هر خط یک مورد:\nپروتئین: ۲۵ گرم\nکالری: ۱۲۰"}
-            value={form.nutritionFacts}
-            onChange={(event) => setForm({ ...form, nutritionFacts: event.target.value })}
-            rows={6}
-            dir="rtl"
-            className={inputClass}
-          />
-          <div className="grid gap-3">
-            <textarea
-              placeholder="روش مصرف"
-              value={form.usage}
-              onChange={(event) => setForm({ ...form, usage: event.target.value })}
-              rows={3}
+          <div className="sm:col-span-2">
+            <input
+              type="text"
+              placeholder="هر وعده (مثلاً ۱ اسکوپ، ۳۳ گرم)"
+              {...fieldProps("servingSize")}
               className={inputClass}
             />
-            <textarea
-              placeholder="هشدارها"
-              value={form.warnings}
-              onChange={(event) => setForm({ ...form, warnings: event.target.value })}
-              rows={3}
-              className={inputClass}
-            />
+            {errorFor("servingSize")}
           </div>
-          <textarea
-            placeholder={"ادعاهای سازنده روی بسته، هر خط یک مورد:\nافزایش قدرت و حجم عضلات"}
-            value={form.manufacturerClaims}
-            onChange={(event) => setForm({ ...form, manufacturerClaims: event.target.value })}
-            rows={3}
-            className={`sm:col-span-2 ${inputClass}`}
-          />
+          <div>
+            <textarea
+              placeholder={"ارزش غذایی، هر خط یک مورد:\nپروتئین: ۲۵ گرم\nکالری: ۱۲۰"}
+              rows={6}
+              dir="rtl"
+              {...fieldProps("nutritionFacts")}
+              className={inputClass}
+            />
+            {errorFor("nutritionFacts")}
+          </div>
+          <div className="grid gap-3">
+            <div>
+              <textarea
+                placeholder="روش مصرف"
+                rows={3}
+                {...fieldProps("usage")}
+                className={inputClass}
+              />
+              {errorFor("usage")}
+            </div>
+            <div>
+              <textarea
+                placeholder="هشدارها"
+                rows={3}
+                {...fieldProps("warnings")}
+                className={inputClass}
+              />
+              {errorFor("warnings")}
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <textarea
+              placeholder={"ادعاهای سازنده روی بسته، هر خط یک مورد:\nافزایش قدرت و حجم عضلات"}
+              rows={3}
+              {...fieldProps("manufacturerClaims")}
+              className={inputClass}
+            />
+            {errorFor("manufacturerClaims")}
+          </div>
         </fieldset>
 
         <div className="col-span-2 flex gap-2 sm:col-span-4 sm:justify-end">
@@ -416,7 +406,11 @@ export default function ProductManager({
           </button>
         </div>
 
-        {error && <p className="col-span-2 text-sm text-red-600 sm:col-span-4">{error}</p>}
+        {error && (
+          <p role="alert" className="col-span-2 text-sm text-red-600 sm:col-span-4 dark:text-red-400">
+            {error}
+          </p>
+        )}
       </form>
 
       <div className="scrollbar-thin-subtle mt-6 overflow-x-auto">
