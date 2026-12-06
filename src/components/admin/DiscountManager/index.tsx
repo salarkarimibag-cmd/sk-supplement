@@ -1,6 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { discountFormSchema } from "@/lib/discounts";
 
 interface DiscountCodeItem {
   id: string;
@@ -15,16 +20,10 @@ interface DiscountCodeItem {
   firstOrderOnly: boolean;
 }
 
-interface FormState {
-  code: string;
-  type: "percent" | "fixed";
-  value: string;
-  active: boolean;
-  expiresAt: string;
-  maxUses: string;
-  minSubtotal: string;
-  firstOrderOnly: boolean;
-}
+// What the fields hold (numbers as text, "" for no expiry), and what
+// discountFormSchema turns it into for the API.
+type FormState = z.input<typeof discountFormSchema>;
+type DiscountPayload = z.output<typeof discountFormSchema>;
 
 const emptyForm: FormState = {
   code: "",
@@ -38,18 +37,43 @@ const emptyForm: FormState = {
 };
 
 const inputClass =
-  "w-full rounded border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-sky-600 dark:border-zinc-700 dark:bg-zinc-900";
+  "w-full rounded border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
 
 export default function DiscountManager({ initialCodes }: { initialCodes: DiscountCodeItem[] }) {
+  const formId = useId();
   const [codes, setCodes] = useState(initialCodes);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm);
+  // An error from the server (e.g. a duplicate code); field errors come from the schema.
   const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    formState: { errors, isSubmitting },
+  } = useForm<FormState, unknown, DiscountPayload>({
+    resolver: zodResolver(discountFormSchema),
+    defaultValues: emptyForm,
+  });
+  // The value field's placeholder depends on the type.
+  const type = useWatch({ control, name: "type" });
+
+  // A field's id, its react-hook-form binding, and (while it has an error)
+  // aria-invalid plus a link to the message under it.
+  function fieldProps(name: keyof FormState) {
+    const fieldId = `${formId}-${name}`;
+    return { id: fieldId, ...register(name), ...fieldErrorProps(fieldId, errors[name]?.message) };
+  }
+
+  /** The message under a field. */
+  function errorFor(name: keyof FormState) {
+    return <FieldError fieldId={`${formId}-${name}`} error={errors[name]?.message} />;
+  }
 
   function startEdit(item: DiscountCodeItem) {
     setEditingId(item.id);
-    setForm({
+    // reset() fills the form with the code and clears old error messages.
+    reset({
       code: item.code,
       type: item.type,
       value: String(item.value),
@@ -64,33 +88,15 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
 
   function cancelEdit() {
     setEditingId(null);
-    setForm(emptyForm);
+    reset(emptyForm);
     setError(null);
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // Runs only when the form passed discountFormSchema, which checks the
+  // server's own rules (e.g. a percent must be 1–99); `payload` is already
+  // what the API takes.
+  async function onSubmit(payload: DiscountPayload) {
     setError(null);
-
-    // Only the required fields are checked here for a quick message; the
-    // full rules (e.g. a percent must be 1–99) live on the server.
-    if (!form.code.trim() || !form.value) {
-      setError("کد و مقدار الزامی هستند.");
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    const payload = {
-      code: form.code.trim(),
-      type: form.type,
-      value: Number(form.value),
-      active: form.active,
-      expiresAt: form.expiresAt || null,
-      maxUses: form.maxUses ? Number(form.maxUses) : null,
-      minSubtotal: form.minSubtotal ? Number(form.minSubtotal) : null,
-      firstOrderOnly: form.firstOrderOnly,
-    };
 
     try {
       const response = await fetch(
@@ -129,8 +135,6 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
       cancelEdit();
     } catch {
       setError("خطایی رخ داد. دوباره تلاش کنید.");
-    } finally {
-      setIsSubmitting(false);
     }
   }
 
@@ -151,79 +155,78 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
   return (
     <div className="mt-8">
       <form
-        onSubmit={handleSubmit}
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
         className="grid grid-cols-2 gap-3 rounded border border-zinc-200 p-4 dark:border-zinc-800 sm:grid-cols-5"
       >
-        <input
-          type="text"
-          placeholder="کد (مثلاً WELCOME10)"
-          value={form.code}
-          onChange={(event) => setForm({ ...form, code: event.target.value })}
-          className={`col-span-2 ${inputClass}`}
-        />
-        <select
-          value={form.type}
-          onChange={(event) =>
-            setForm({ ...form, type: event.target.value as FormState["type"] })
-          }
-          className={inputClass}
-        >
-          <option value="percent">درصدی</option>
-          <option value="fixed">مبلغ ثابت</option>
-        </select>
-        <input
-          type="number"
-          min={1}
-          max={form.type === "percent" ? 99 : undefined}
-          placeholder={form.type === "percent" ? "درصد (۱ تا ۹۹)" : "مبلغ (تومان)"}
-          value={form.value}
-          onChange={(event) => setForm({ ...form, value: event.target.value })}
-          className={inputClass}
-        />
-        <input
-          type="date"
-          // A date field can't show a placeholder, so this names it on hover
-          // and for screen readers.
-          title="تاریخ انقضا (اختیاری) — کد تا پایان همین روز معتبر است"
-          aria-label="تاریخ انقضا (اختیاری) — کد تا پایان همین روز معتبر است"
-          value={form.expiresAt}
-          onChange={(event) => setForm({ ...form, expiresAt: event.target.value })}
-          className={inputClass}
-        />
+        <div className="col-span-2">
+          <input
+            type="text"
+            placeholder="کد (مثلاً WELCOME10)"
+            {...fieldProps("code")}
+            className={inputClass}
+          />
+          {errorFor("code")}
+        </div>
+        <div>
+          <select {...fieldProps("type")} className={inputClass}>
+            <option value="percent">درصدی</option>
+            <option value="fixed">مبلغ ثابت</option>
+          </select>
+          {errorFor("type")}
+        </div>
+        <div>
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder={type === "percent" ? "درصد (۱ تا ۹۹)" : "مبلغ (تومان)"}
+            {...fieldProps("value")}
+            className={inputClass}
+          />
+          {errorFor("value")}
+        </div>
+        <div>
+          <input
+            type="date"
+            // A date field can't show a placeholder, so this names it on hover
+            // and for screen readers.
+            title="تاریخ انقضا (اختیاری) — کد تا پایان همین روز معتبر است"
+            aria-label="تاریخ انقضا (اختیاری) — کد تا پایان همین روز معتبر است"
+            {...fieldProps("expiresAt")}
+            className={inputClass}
+          />
+          {errorFor("expiresAt")}
+        </div>
 
-        <input
-          type="number"
-          min={1}
-          placeholder="حداکثر استفاده (خالی = نامحدود)"
-          value={form.maxUses}
-          onChange={(event) => setForm({ ...form, maxUses: event.target.value })}
-          className={`col-span-2 ${inputClass}`}
-        />
+        <div className="col-span-2">
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="حداکثر استفاده (خالی = نامحدود)"
+            {...fieldProps("maxUses")}
+            className={inputClass}
+          />
+          {errorFor("maxUses")}
+        </div>
 
-        <input
-          type="number"
-          min={1}
-          placeholder="حداقل مبلغ خرید، تومان (خالی = بدون حداقل)"
-          value={form.minSubtotal}
-          onChange={(event) => setForm({ ...form, minSubtotal: event.target.value })}
-          className={`col-span-2 ${inputClass}`}
-        />
+        <div className="col-span-2">
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="حداقل مبلغ خرید، تومان (خالی = بدون حداقل)"
+            {...fieldProps("minSubtotal")}
+            className={inputClass}
+          />
+          {errorFor("minSubtotal")}
+        </div>
 
         <label className="col-span-2 flex items-center gap-2 text-sm sm:col-span-1">
-          <input
-            type="checkbox"
-            checked={form.active}
-            onChange={(event) => setForm({ ...form, active: event.target.checked })}
-          />
+          <input type="checkbox" {...register("active")} />
           فعال
         </label>
 
         <label className="col-span-2 flex items-center gap-2 text-sm sm:col-span-3">
-          <input
-            type="checkbox"
-            checked={form.firstOrderOnly}
-            onChange={(event) => setForm({ ...form, firstOrderOnly: event.target.checked })}
-          />
+          <input type="checkbox" {...register("firstOrderOnly")} />
           فقط برای اولین خرید (با همان ایمیل یا موبایل قبلاً خرید نکرده باشد)
         </label>
 
@@ -246,7 +249,11 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
           </button>
         </div>
 
-        {error && <p className="col-span-2 text-sm text-red-600 sm:col-span-5">{error}</p>}
+        {error && (
+          <p role="alert" className="col-span-2 text-sm text-red-600 sm:col-span-5 dark:text-red-400">
+            {error}
+          </p>
+        )}
       </form>
 
       <div className="scrollbar-thin-subtle mt-6 overflow-x-auto">

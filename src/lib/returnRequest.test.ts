@@ -86,4 +86,10 @@ describe("rejectReturnSchema", () => {
     expect(rejectReturnSchema.safeParse({ note: "x".repeat(501) }).success).toBe(false);
     expect(rejectReturnSchema.parse({ note: " مهلت تمام شده " }).note).toBe("مهلت تمام شده");
   });
+
+  it("explains itself in Persian, as the admin's order form shows it", () => {
+    const message = (note: string) => rejectReturnSchema.safeParse({ note }).error?.issues[0].message;
+    expect(message("  ")).toBe("این فیلد الزامی است");
+    expect(message("ab")).toBe("دلیل باید حداقل ۳ حرف باشد");
+  });
 });

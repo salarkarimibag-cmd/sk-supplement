@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   productCreateSchema,
+  productFormSchema,
   productInputErrorMessage,
   productUpdateSchema,
 } from "./productInput";
@@ -65,5 +66,88 @@ describe("productUpdateSchema", () => {
   it("still checks the fields that are sent", () => {
     expect(productUpdateSchema.safeParse({ price: -5 }).success).toBe(false);
     expect(productUpdateSchema.safeParse({ name: "" }).success).toBe(false);
+  });
+});
+
+describe("productFormSchema", () => {
+  // The admin form's fields, all text, as typed.
+  const form = {
+    id: "on-whey-2lb",
+    name: " وی گلد استاندارد ",
+    slug: "on-gold-standard-whey",
+    categorySlug: "protein",
+    price: "۱۲۰۰۰۰۰",
+    stock: "5",
+    flavor: "",
+    size: "",
+    brand: "",
+    imageUrl: "/images/products/on-whey.webp",
+    groupSlug: "",
+    packProductIds: "",
+    description: "",
+    servingSize: "",
+    nutritionFacts: "پروتئین: ۲۴ گرم\n\nکالری: ۱۲۰",
+    usage: "",
+    warnings: "",
+    manufacturerClaims: "",
+  };
+
+  /** The message under each invalid field: its first one, as react-hook-form shows. */
+  function fieldMessages(values: Partial<typeof form>) {
+    const result = productFormSchema.safeParse({ ...form, ...values });
+    const messages: Record<string, string> = {};
+    for (const issue of result.error?.issues ?? []) {
+      messages[String(issue.path[0])] ??= issue.message;
+    }
+    return messages;
+  }
+
+  it("turns the typed text into what the API takes", () => {
+    const payload = productFormSchema.parse({ ...form, packProductIds: "on1، on2, on1" });
+    expect(payload).toMatchObject({
+      name: "وی گلد استاندارد",
+      price: 1200000,
+      stock: 5,
+      nutritionFacts: [
+        { label: "پروتئین", amount: "۲۴ گرم" },
+        { label: "کالری", amount: "۱۲۰" },
+      ],
+      packProductIds: ["on1", "on2"],
+    });
+    // What the form produces, the create API accepts.
+    expect(productCreateSchema.safeParse(payload).success).toBe(true);
+  });
+
+  it("puts a Persian message under every invalid field at once", () => {
+    const messages = fieldMessages({
+      id: "",
+      name: "  ",
+      slug: "Bad Slug",
+      price: "0",
+      stock: "abc",
+      imageUrl: "images/x.webp",
+      groupSlug: "Whey",
+      packProductIds: "on1, ON2",
+      nutritionFacts: "پروتئین ۲۴ گرم",
+    });
+    expect(messages).toEqual({
+      id: "این فیلد الزامی است",
+      name: "این فیلد الزامی است",
+      slug: expect.stringContaining("اسلاگ باید"),
+      price: expect.stringContaining("قیمت باید"),
+      stock: "لطفاً یک عدد صحیح وارد کنید",
+      imageUrl: expect.stringContaining("آدرس تصویر"),
+      groupSlug: expect.stringContaining("گروه باید"),
+      packProductIds: expect.stringContaining("شناسه‌ها باید"),
+      nutritionFacts: expect.stringContaining("پروتئین ۲۴ گرم"),
+    });
+  });
+
+  it("limits the optional fields to what the server stores", () => {
+    expect(fieldMessages({ flavor: "x".repeat(61) })).toEqual({
+      flavor: "متن واردشده بیش از حد طولانی است",
+    });
+    const elevenIds = Array.from({ length: 11 }, (_, index) => `p${index}`).join(",");
+    expect(fieldMessages({ packProductIds: elevenIds })).toHaveProperty("packProductIds");
   });
 });

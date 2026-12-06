@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import type { OrderStatus, PaymentMethod } from "@/models/Order";
 import {
   ORDER_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
   allowedAdminTransitions,
 } from "@/lib/orderStatus";
+import { REJECTION_NOTE_MAX_LENGTH, rejectReturnSchema } from "@/lib/returnRequest";
 import { formatShippingFee } from "@/lib/shipping";
 
 interface OrderItem {
@@ -81,6 +83,9 @@ export default function OrderManager({ initialOrders }: { initialOrders: OrderIt
   const [trackingCode, setTrackingCode] = useState("");
   const [restock, setRestock] = useState(false);
   const [rejectionNote, setRejectionNote] = useState("");
+  // The rejection note is the only field here with rules; a whole form
+  // library for it would be more code than this one message.
+  const [rejectionNoteError, setRejectionNoteError] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
 
   function openFormFor(order: OrderItem, kind: FormKind) {
@@ -88,6 +93,7 @@ export default function OrderManager({ initialOrders }: { initialOrders: OrderIt
     setTrackingCode("");
     setRestock(false);
     setRejectionNote("");
+    setRejectionNoteError(undefined);
   }
 
   async function sendReturnRejection(order: OrderItem) {
@@ -155,7 +161,10 @@ export default function OrderManager({ initialOrders }: { initialOrders: OrderIt
     event.preventDefault();
     if (!openForm) return;
     if (openForm.kind === "reject_return") {
-      void sendReturnRejection(order);
+      // The same schema the reject-return API checks, with its Persian messages.
+      const parsed = rejectReturnSchema.safeParse({ note: rejectionNote });
+      setRejectionNoteError(parsed.error?.issues[0]?.message);
+      if (parsed.success) void sendReturnRejection(order);
       return;
     }
     void sendStatusChange(
@@ -345,21 +354,26 @@ export default function OrderManager({ initialOrders }: { initialOrders: OrderIt
           {openForm?.orderId === order.id && (
             <form
               onSubmit={(event) => handleFormSubmit(event, order)}
+              noValidate
               className="mt-3 flex flex-col gap-3 rounded bg-zinc-50 p-3 dark:bg-zinc-900"
             >
               {openForm.kind === "reject_return" ? (
-                <label className="flex flex-col gap-1">
-                  <span>دلیل رد درخواست (برای مشتری ایمیل می‌شود)</span>
-                  <textarea
-                    value={rejectionNote}
-                    onChange={(event) => setRejectionNote(event.target.value)}
-                    rows={3}
-                    maxLength={500}
-                    required
-                    autoFocus
-                    className="rounded border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
-                  />
-                </label>
+                <div>
+                  <label className="flex flex-col gap-1">
+                    <span>دلیل رد درخواست (برای مشتری ایمیل می‌شود)</span>
+                    <textarea
+                      id={`rejection-note-${order.id}`}
+                      value={rejectionNote}
+                      onChange={(event) => setRejectionNote(event.target.value)}
+                      rows={3}
+                      maxLength={REJECTION_NOTE_MAX_LENGTH}
+                      autoFocus
+                      {...fieldErrorProps(`rejection-note-${order.id}`, rejectionNoteError)}
+                      className="rounded border border-zinc-300 bg-white px-3 py-2 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-950 dark:aria-[invalid=true]:border-red-500"
+                    />
+                  </label>
+                  <FieldError fieldId={`rejection-note-${order.id}`} error={rejectionNoteError} />
+                </div>
               ) : openForm.kind === "shipped" ? (
                 <label className="flex flex-col gap-1">
                   <span>کد رهگیری مرسوله (اختیاری؛ برای مشتری ایمیل می‌شود)</span>
