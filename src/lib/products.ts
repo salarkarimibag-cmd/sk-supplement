@@ -276,25 +276,47 @@ async function adjustStock(
  * Takes a new order's quantities out of stock, but only while every product
  * still has enough: each line is one conditional update (stock ≥ quantity),
  * so when two buyers ask for the last unit at once, MongoDB lets exactly one
- * of them have it. If a line falls short, the lines already taken are put
- * back. Returns the id of the product that fell short, or null when all were
- * reserved. Not counted as sold until the order is paid (see recordSale).
+ * of them have it. If a line falls short, or the database fails part way
+ * through, the lines already taken are put back. Returns the id of the
+ * product that fell short, or null when all were reserved. Not counted as
+ * sold until the order is paid (see recordSale).
  */
 export async function reserveStock(items: StockLine[]): Promise<string | null> {
   await connectToDatabase();
   const reserved: StockLine[] = [];
-  for (const item of expandStockLines(items)) {
-    const result = await ProductModel.updateOne(
-      { id: item.productId, stock: { $gte: item.quantity } },
-      { $inc: { stock: -item.quantity } }
-    );
-    if (result.modifiedCount !== 1) {
-      await releaseStock(reserved);
-      return item.productId;
+  let shortProductId: string | null = null;
+
+  try {
+    for (const item of expandStockLines(items)) {
+      const result = await ProductModel.updateOne(
+        { id: item.productId, stock: { $gte: item.quantity } },
+        { $inc: { stock: -item.quantity } }
+      );
+      if (result.modifiedCount !== 1) {
+        shortProductId = item.productId;
+        break;
+      }
+      reserved.push(item);
     }
-    reserved.push(item);
+  } catch (error) {
+    // The caller only learns of the reservation once this returns, so
+    // nothing else can give these lines back. The line that threw isn't in
+    // `reserved`: whether its update landed is unknown, and putting back
+    // stock that was never taken would oversell.
+    try {
+      await releaseStock(reserved);
+    } catch (releaseError) {
+      // Logged with the lines, so the stock can be corrected by hand; the
+      // original error is the one the route reports.
+      console.error("Could not give back stock after a failed reservation:", reserved, releaseError);
+    }
+    throw error;
   }
-  return null;
+
+  // Outside the try, so a failure here can't reach the catch above and
+  // give the same lines back twice.
+  if (shortProductId !== null) await releaseStock(reserved);
+  return shortProductId;
 }
 
 /** Gives back stock reserved by an order that was never paid. */
