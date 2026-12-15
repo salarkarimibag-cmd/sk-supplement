@@ -1,6 +1,6 @@
 import { isValidObjectId } from "mongoose";
 import { after } from "next/server";
-import { getSessionAdmin } from "@/lib/auth";
+import { requireAdminApi } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/db";
 import { OrderModel, type Order } from "@/models/Order";
 import { PENDING_RETURN_REQUEST_FILTER, rejectReturnSchema } from "@/lib/returnRequest";
@@ -14,10 +14,8 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const admin = await getSessionAdmin();
-  if (!admin) {
-    return Response.json({ message: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const admin = await requireAdminApi();
+  if (admin instanceof Response) return admin;
 
   const { id } = await params;
   const parsed = rejectReturnSchema.safeParse(await request.json().catch(() => null));

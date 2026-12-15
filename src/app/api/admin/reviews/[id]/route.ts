@@ -1,7 +1,7 @@
 import { isValidObjectId } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { ReviewModel } from "@/models/Review";
-import { getSessionAdmin } from "@/lib/auth";
+import { requireAdminApi } from "@/lib/auth";
 import { refreshProductRating } from "@/lib/reviews";
 import { revalidateHome, revalidateProduct } from "@/lib/revalidate";
 
@@ -13,10 +13,8 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const admin = await getSessionAdmin();
-  if (!admin) {
-    return Response.json({ message: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const admin = await requireAdminApi();
+  if (admin instanceof Response) return admin;
 
   const { id } = await params;
   const body: UpdateReviewBody = (await request.json().catch(() => null)) ?? {};
@@ -54,10 +52,8 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const admin = await getSessionAdmin();
-  if (!admin) {
-    return Response.json({ message: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const admin = await requireAdminApi();
+  if (admin instanceof Response) return admin;
 
   const { id } = await params;
   if (!isValidObjectId(id)) {

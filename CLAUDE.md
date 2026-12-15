@@ -52,7 +52,7 @@ Set in `.env.local` (locally) and in Vercel. Never commit their values.
 
 SK Supplement — a Persian (RTL, `lang="fa"`) online supplement store. Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, MongoDB via Mongoose, zod for validation. Path alias `@/*` maps to `./src/*`.
 
-- `src/app/` — pages and route handlers (`api/`). `admin/` and `api/admin/` are gated by `getSessionAdmin()` (`src/lib/auth.ts`, JWT session cookie via `jose`).
+- `src/app/` — pages and route handlers (`api/`). `admin/` pages are gated by `requireAdmin()` (404 for non-admins) and `api/admin/` routes by `requireAdminApi()` (401 not logged in, 403 not admin), both in `src/lib/auth.ts` (JWT session cookie via `jose`).
 - `src/models/` — Mongoose schemas (Product, Order, DiscountCode, User, …). `src/lib/db.ts` caches the connection; `MONGODB_DB` selects the database (`sk-supplement-dev` for local and Preview, default `sk-supplement` in Production).
 - `src/lib/` — server logic and pure helpers. Keep pure logic (pricing, discounts, order status rules, validation schemas) in DB-free modules so it stays unit-testable.
 
@@ -66,9 +66,9 @@ Checkout and money rules (keep these intact):
 
 API route handlers (`src/app/api/**/route.ts`):
 
-- Check access first: `getSessionAdmin()` in `api/admin/`, `getSessionUser()` where the data belongs to a customer.
+- Check access first: `const admin = await requireAdminApi(); if (admin instanceof Response) return admin;` in `api/admin/`, `getSessionUser()` where the data belongs to a customer.
 - Treat input as untrusted. Read the body with `await request.json().catch(() => null)`, validate it (prefer a zod schema in `src/lib/`), and check `_id` params with `isValidObjectId` before querying — bad input must get a 4xx, never a 500.
-- Errors are `Response.json({ message: "…" }, { status })` with a Persian message and a fitting status (400 invalid, 401 not logged in, 404 not found, 409 conflict, 429 rate-limited).
+- Errors are `Response.json({ message: "…" }, { status })` with a Persian message and a fitting status (400 invalid, 401 not logged in, 403 logged in but not allowed, 404 not found, 409 conflict, 429 rate-limited).
 - Use the existing helpers: `escapeRegex` for user text inside `$regex`, `getSafeRedirectPath` for `?next=`-style redirects, `toSetAndUnset` (`src/lib/mongoUpdate.ts`) for partial updates that may clear fields.
 
 Models: documents already in the database won't have a newly added field, so make it optional (or write a migration script in `scripts/`). Then update everything that writes it — the admin form, the API validation and the seed scripts.
