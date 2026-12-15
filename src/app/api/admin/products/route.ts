@@ -1,6 +1,6 @@
 import { connectToDatabase } from "@/lib/db";
 import { ProductModel } from "@/models/Product";
-import { getSessionAdmin } from "@/lib/auth";
+import { requireAdminApi } from "@/lib/auth";
 import { isDuplicateKeyError } from "@/lib/mongoErrors";
 import { packContentsSchema } from "@/lib/packs";
 import { checkPackContents } from "@/lib/products";
@@ -12,10 +12,8 @@ import { revalidateCatalog } from "@/lib/revalidate";
 const DUPLICATE_MESSAGE = "این شناسه یا اسلاگ قبلاً ثبت شده است.";
 
 export async function GET() {
-  const admin = await getSessionAdmin();
-  if (!admin) {
-    return Response.json({ message: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const admin = await requireAdminApi();
+  if (admin instanceof Response) return admin;
 
   await connectToDatabase();
   const products = await ProductModel.find().sort({ name: 1 });
@@ -23,10 +21,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const admin = await getSessionAdmin();
-  if (!admin) {
-    return Response.json({ message: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const admin = await requireAdminApi();
+  if (admin instanceof Response) return admin;
 
   const body: unknown = await request.json().catch(() => null);
 

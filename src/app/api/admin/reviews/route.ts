@@ -1,12 +1,10 @@
 import { connectToDatabase } from "@/lib/db";
 import { ReviewModel } from "@/models/Review";
-import { getSessionAdmin } from "@/lib/auth";
+import { requireAdminApi } from "@/lib/auth";
 
 export async function GET() {
-  const admin = await getSessionAdmin();
-  if (!admin) {
-    return Response.json({ message: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const admin = await requireAdminApi();
+  if (admin instanceof Response) return admin;
 
   await connectToDatabase();
   const reviews = await ReviewModel.find().sort({ createdAt: -1 });

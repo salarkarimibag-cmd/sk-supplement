@@ -2,7 +2,7 @@ import { isValidObjectId } from "mongoose";
 import { after } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import { OrderModel, type PaymentMethod } from "@/models/Order";
-import { getSessionAdmin } from "@/lib/auth";
+import { requireAdminApi } from "@/lib/auth";
 import { adminSourcesFor } from "@/lib/orderStatus";
 import { adminOrderUpdateSchema, orderStatusUpdate } from "@/lib/orderStatusUpdate";
 import {
@@ -18,10 +18,8 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const admin = await getSessionAdmin();
-  if (!admin) {
-    return Response.json({ message: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const admin = await requireAdminApi();
+  if (admin instanceof Response) return admin;
 
   const { id } = await params;
   const parsed = adminOrderUpdateSchema.safeParse(await request.json().catch(() => null));

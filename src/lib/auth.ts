@@ -92,10 +92,28 @@ export const getSessionUser = cache(async () => {
   return { ...user, id: String(user._id) };
 });
 
-/** Like getSessionUser(), but returns null unless the session belongs to an admin. */
-export async function getSessionAdmin() {
+/**
+ * For admin API routes: returns the admin user, or a ready error Response
+ * for the route to return as is:
+ * - 401 when nobody is logged in (who are you? log in first),
+ * - 403 when someone is logged in but isn't an admin (we know who you are,
+ *   and you may not do this).
+ *
+ *   const admin = await requireAdminApi();
+ *   if (admin instanceof Response) return admin;
+ *
+ * Admin pages use requireAdmin() below instead, which answers with a 404 so
+ * the admin area isn't revealed.
+ */
+export async function requireAdminApi() {
   const user = await getSessionUser();
-  return user?.isAdmin ? user : null;
+  if (!user) {
+    return Response.json({ message: "ابتدا وارد حساب خود شوید." }, { status: 401 });
+  }
+  if (!user.isAdmin) {
+    return Response.json({ message: "دسترسی غیرمجاز." }, { status: 403 });
+  }
+  return user;
 }
 
 /**
