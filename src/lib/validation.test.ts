@@ -67,6 +67,17 @@ describe("newPasswordField", () => {
       VALIDATION_MESSAGES.passwordTooLong
     );
   });
+
+  it("counts bytes, as bcrypt does, so a Persian letter counts twice", () => {
+    expect(newPasswordField.safeParse("x".repeat(72)).success).toBe(true);
+    expect(newPasswordField.safeParse("س".repeat(36)).success).toBe(true);
+    expect(firstMessage(newPasswordField.safeParse("س".repeat(37)))).toBe(
+      VALIDATION_MESSAGES.passwordTooLong
+    );
+    // 70 English letters plus one Persian letter: 71 characters, 72 bytes.
+    expect(newPasswordField.safeParse(`${"x".repeat(70)}س`).success).toBe(true);
+    expect(newPasswordField.safeParse(`${"x".repeat(71)}س`).success).toBe(false);
+  });
 });
 
 const registration = {

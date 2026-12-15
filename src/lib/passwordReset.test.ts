@@ -41,6 +41,8 @@ describe("resetPasswordSchema", () => {
   it("rejects short and too-long passwords", () => {
     expect(resetPasswordSchema.safeParse({ token, password: "1234567" }).success).toBe(false);
     expect(resetPasswordSchema.safeParse({ token, password: "x".repeat(73) }).success).toBe(false);
+    // 37 Persian letters are 74 bytes, past bcrypt's 72.
+    expect(resetPasswordSchema.safeParse({ token, password: "س".repeat(37) }).success).toBe(false);
   });
 
   it("rejects a non-string token such as a MongoDB operator", () => {

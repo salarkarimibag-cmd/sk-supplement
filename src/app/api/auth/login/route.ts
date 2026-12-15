@@ -30,7 +30,8 @@ export async function POST(request: Request) {
   }
 
   const user = await UserModel.findOne({ email });
-  const passwordMatches = user ? await verifyPassword(password, user.passwordHash) : false;
+  // Runs bcrypt even when there is no such user, so both answers take as long.
+  const passwordMatches = await verifyPassword(password, user?.passwordHash);
 
   if (!user || !passwordMatches) {
     await LoginAttemptModel.create({ email, ip, deviceId });

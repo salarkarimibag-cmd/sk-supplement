@@ -9,26 +9,52 @@ import { UserModel } from "@/models/User";
 
 const SESSION_COOKIE = "session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+// The only algorithm sessions are signed with, and so the only one accepted.
+const SESSION_ALGORITHM = "HS256";
+// HS256 needs a key at least as long as its 256-bit (32-byte) output to be
+// as strong as it can be; a short secret could be guessed offline from one
+// session cookie.
+const SESSION_SECRET_MIN_BYTES = 32;
 
 function getSecretKey(): Uint8Array {
   const secret = process.env.SESSION_SECRET;
   if (!secret) {
     throw new Error("SESSION_SECRET is not set. Add it to .env.local (see .env.example).");
   }
-  return new TextEncoder().encode(secret);
+  const key = new TextEncoder().encode(secret);
+  if (key.length < SESSION_SECRET_MIN_BYTES) {
+    throw new Error(
+      `SESSION_SECRET must be at least ${SESSION_SECRET_MIN_BYTES} bytes long. Generate one as shown in .env.example.`
+    );
+  }
+  return key;
 }
+
+const BCRYPT_COST = 10;
+
+// A hash of a random password no one knows, at the same cost as real ones.
+// Comparing against it when an email has no account makes that answer take
+// as long as a wrong password, so the response time doesn't tell an attacker
+// which emails are registered.
+const DUMMY_PASSWORD_HASH = "$2b$10$uzJI6RuJSO2F2R1CJzxGDuB33V4Y1nRd0OJUBBXR464jgxGtrQl9S";
 
 export function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 10);
+  return bcrypt.hash(password, BCRYPT_COST);
 }
 
-export function verifyPassword(password: string, hash: string): Promise<boolean> {
-  return bcrypt.compare(password, hash);
+/**
+ * Checks a password against a user's hash. Pass `undefined` when no user was
+ * found: the check still runs (against a dummy hash) and returns false, so
+ * both cases take the same time.
+ */
+export async function verifyPassword(password: string, hash: string | undefined): Promise<boolean> {
+  const matches = await bcrypt.compare(password, hash ?? DUMMY_PASSWORD_HASH);
+  return hash !== undefined && matches;
 }
 
 async function createSessionToken(userId: string): Promise<string> {
   return new SignJWT({ userId })
-    .setProtectedHeader({ alg: "HS256" })
+    .setProtectedHeader({ alg: SESSION_ALGORITHM })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
     .sign(getSecretKey());
@@ -57,7 +83,9 @@ async function getSession(): Promise<{ userId: string; issuedAt?: number } | nul
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, getSecretKey());
+    const { payload } = await jwtVerify(token, getSecretKey(), {
+      algorithms: [SESSION_ALGORITHM],
+    });
     return typeof payload.userId === "string"
       ? { userId: payload.userId, issuedAt: payload.iat }
       : null;
