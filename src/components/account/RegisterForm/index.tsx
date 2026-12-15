@@ -6,7 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
+import FormField from "@/components/ui/FormField";
 import PasswordInput from "@/components/ui/PasswordInput";
 import { registerFormSchema } from "@/lib/validation";
 
@@ -68,58 +70,42 @@ export default function RegisterForm({ redirectTo }: { redirectTo: string }) {
   return (
     <>
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 flex flex-col gap-4">
-        <div>
-          <input
-            type="text"
-            placeholder="نام و نام خانوادگی"
-            autoComplete="name"
-            {...fieldProps("fullName")}
-            className={inputClass}
-          />
-          <FieldError fieldId={`${id}-fullName`} error={errors.fullName?.message} />
-        </div>
+        <FormField id={`${id}-fullName`} label="نام و نام خانوادگی" error={errors.fullName?.message}>
+          <input type="text" autoComplete="name" {...fieldProps("fullName")} className={inputClass} />
+        </FormField>
 
-        <div>
-          <input
-            type="email"
-            placeholder="ایمیل"
-            autoComplete="email"
-            {...fieldProps("email")}
-            className={inputClass}
-          />
-          <FieldError fieldId={`${id}-email`} error={errors.email?.message} />
-        </div>
+        <FormField id={`${id}-email`} label="ایمیل" error={errors.email?.message}>
+          <input type="email" autoComplete="email" {...fieldProps("email")} className={inputClass} />
+        </FormField>
 
-        <div>
+        {/* The placeholder is an example of the format, as at checkout; the label names the field. */}
+        <FormField id={`${id}-phone`} label="شماره موبایل" error={errors.phone?.message}>
           <input
             type="tel"
-            placeholder="شماره موبایل"
+            placeholder="۰۹۱۲۳۴۵۶۷۸۹"
             autoComplete="tel"
             {...fieldProps("phone")}
             className={inputClass}
           />
-          <FieldError fieldId={`${id}-phone`} error={errors.phone?.message} />
-        </div>
+        </FormField>
 
-        <div>
+        <FormField id={`${id}-password`} label="رمز عبور" error={errors.password?.message}>
           <PasswordInput
-            placeholder="رمز عبور (حداقل ۸ کاراکتر)"
+            placeholder="حداقل ۸ کاراکتر"
             autoComplete="new-password"
             {...fieldProps("password")}
           />
-          <FieldError fieldId={`${id}-password`} error={errors.password?.message} />
-        </div>
+        </FormField>
 
-        <div>
-          <PasswordInput
-            placeholder="تکرار رمز عبور"
-            autoComplete="new-password"
-            {...fieldProps("confirmPassword")}
-          />
-          <FieldError fieldId={`${id}-confirmPassword`} error={errors.confirmPassword?.message} />
-        </div>
+        <FormField
+          id={`${id}-confirmPassword`}
+          label="تکرار رمز عبور"
+          error={errors.confirmPassword?.message}
+        >
+          <PasswordInput autoComplete="new-password" {...fieldProps("confirmPassword")} />
+        </FormField>
 
-        {serverError && <p className="text-sm text-red-600">{serverError}</p>}
+        <FormError message={serverError} />
 
         <button
           type="submit"

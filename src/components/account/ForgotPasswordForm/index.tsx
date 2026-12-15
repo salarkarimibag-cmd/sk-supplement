@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import Link from "next/link";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
+import FormField from "@/components/ui/FormField";
 import { forgotPasswordFormSchema } from "@/lib/validation";
 
 type ForgotPasswordInput = z.input<typeof forgotPasswordFormSchema>;
@@ -64,20 +66,18 @@ export default function ForgotPasswordForm() {
   return (
     <>
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 flex flex-col gap-4">
-        <div>
+        <FormField id={emailId} label="ایمیل" error={errors.email?.message}>
           <input
             id={emailId}
             type="email"
-            placeholder="ایمیل"
             autoComplete="email"
             {...register("email")}
             {...fieldErrorProps(emailId, errors.email?.message)}
             className="w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500"
           />
-          <FieldError fieldId={emailId} error={errors.email?.message} />
-        </div>
+        </FormField>
 
-        {serverError && <p className="text-sm text-red-600">{serverError}</p>}
+        <FormError message={serverError} />
 
         <button
           type="submit"

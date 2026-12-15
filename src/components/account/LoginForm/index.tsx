@@ -6,7 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
+import FormField from "@/components/ui/FormField";
 import PasswordInput from "@/components/ui/PasswordInput";
 import { loginFormSchema } from "@/lib/validation";
 
@@ -56,24 +58,19 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
   return (
     <>
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 flex flex-col gap-4">
-        <div>
+        <FormField id={`${id}-email`} label="ایمیل" error={errors.email?.message}>
           <input
             type="email"
-            placeholder="ایمیل"
             autoComplete="email"
             {...fieldProps("email")}
             className="w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500"
           />
-          <FieldError fieldId={`${id}-email`} error={errors.email?.message} />
-        </div>
+        </FormField>
 
         <div>
-          <PasswordInput
-            placeholder="رمز عبور"
-            autoComplete="current-password"
-            {...fieldProps("password")}
-          />
-          <FieldError fieldId={`${id}-password`} error={errors.password?.message} />
+          <FormField id={`${id}-password`} label="رمز عبور" error={errors.password?.message}>
+            <PasswordInput autoComplete="current-password" {...fieldProps("password")} />
+          </FormField>
           <Link
             href="/account/forgot-password"
             className="mt-2 inline-block text-xs text-sky-600 hover:underline"
@@ -82,7 +79,7 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
           </Link>
         </div>
 
-        {serverError && <p className="text-sm text-red-600">{serverError}</p>}
+        <FormError message={serverError} />
 
         <button
           type="submit"

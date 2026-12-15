@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { useRouter } from "next/navigation";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
+import FormField from "@/components/ui/FormField";
 import PasswordInput from "@/components/ui/PasswordInput";
 import { resetPasswordFormSchema } from "@/lib/validation";
 
@@ -56,25 +58,19 @@ export default function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 flex flex-col gap-4">
-      <div>
-        <PasswordInput
-          placeholder="رمز عبور جدید"
-          autoComplete="new-password"
-          {...fieldProps("password")}
-        />
-        <FieldError fieldId={`${id}-password`} error={errors.password?.message} />
-      </div>
+      <FormField id={`${id}-password`} label="رمز عبور جدید" error={errors.password?.message}>
+        <PasswordInput autoComplete="new-password" {...fieldProps("password")} />
+      </FormField>
 
-      <div>
-        <PasswordInput
-          placeholder="تکرار رمز عبور جدید"
-          autoComplete="new-password"
-          {...fieldProps("confirmPassword")}
-        />
-        <FieldError fieldId={`${id}-confirmPassword`} error={errors.confirmPassword?.message} />
-      </div>
+      <FormField
+        id={`${id}-confirmPassword`}
+        label="تکرار رمز عبور جدید"
+        error={errors.confirmPassword?.message}
+      >
+        <PasswordInput autoComplete="new-password" {...fieldProps("confirmPassword")} />
+      </FormField>
 
-      {serverError && <p className="text-sm text-red-600">{serverError}</p>}
+      <FormError message={serverError} />
 
       <button
         type="submit"

@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
 import { RETURN_REASONS, returnRequestSchema, type ReturnReason } from "@/lib/returnRequest";
 
 // The form's own values before zod fills in defaults (details may be absent).
@@ -124,7 +125,7 @@ export default function ReturnRequestForm({
         <FieldError fieldId={detailsId} error={errors.details?.message} />
       </div>
 
-      {serverError && <p className="text-red-600">{serverError}</p>}
+      <FormError message={serverError} />
 
       <div className="flex items-center gap-4">
         <button
