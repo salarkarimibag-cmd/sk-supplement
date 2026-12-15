@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const parsed = resetPasswordSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
-      { message: "لینک نامعتبر است یا رمز عبور بین ۸ تا ۷۲ کاراکتر نیست." },
+      { message: "لینک نامعتبر است یا رمز عبور بین ۸ تا ۷۲ حرف انگلیسی (۳۶ حرف فارسی) نیست." },
       { status: 400 }
     );
   }

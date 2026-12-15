@@ -11,7 +11,7 @@ export const VALIDATION_MESSAGES = {
   invalidEmail: "لطفاً یک ایمیل معتبر وارد کنید",
   invalidMobile: "شماره موبایل معتبر نیست (مثال: 09123456789)",
   passwordTooShort: "رمز عبور باید حداقل ۸ کاراکتر باشد",
-  passwordTooLong: "رمز عبور باید حداکثر ۷۲ کاراکتر باشد",
+  passwordTooLong: "رمز عبور بیش از حد طولانی است (حداکثر ۷۲ حرف انگلیسی یا ۳۶ حرف فارسی)",
   passwordMismatch: "رمز عبور و تکرار آن یکسان نیستند",
   tooLong: "متن واردشده بیش از حد طولانی است",
   wholeNumber: "لطفاً یک عدد صحیح وارد کنید",
@@ -21,8 +21,15 @@ export const VALIDATION_MESSAGES = {
 export const EMAIL_MAX_LENGTH = 254;
 export const PASSWORD_MIN_LENGTH = 8;
 // bcrypt only uses the first 72 bytes of a password, so anything longer
-// would silently be cut short.
-export const PASSWORD_MAX_LENGTH = 72;
+// would silently be cut short. Bytes, not characters: in UTF-8 an English
+// letter or digit is 1 byte but a Persian letter is 2, so a Persian
+// password reaches the limit at 36 letters.
+export const PASSWORD_MAX_BYTES = 72;
+
+/** How many bytes bcrypt sees for this text (its UTF-8 length). */
+export function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
 export const FULL_NAME_MAX_LENGTH = 100;
 
 /**
@@ -104,7 +111,7 @@ export const newPasswordField = z
   .string(VALIDATION_MESSAGES.required)
   .min(1, VALIDATION_MESSAGES.required)
   .min(PASSWORD_MIN_LENGTH, VALIDATION_MESSAGES.passwordTooShort)
-  .max(PASSWORD_MAX_LENGTH, VALIDATION_MESSAGES.passwordTooLong);
+  .refine((value) => utf8ByteLength(value) <= PASSWORD_MAX_BYTES, VALIDATION_MESSAGES.passwordTooLong);
 
 /**
  * An existing password (login, confirming a deletion): only required, since

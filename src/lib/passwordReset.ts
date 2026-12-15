@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import { z } from "zod";
+import { newPasswordField } from "@/lib/validation";
 
 /** How long a reset link stays valid. */
 export const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
@@ -13,8 +14,8 @@ export const forgotPasswordSchema = z.object({
 
 export const resetPasswordSchema = z.object({
   token: z.string().regex(RESET_TOKEN_PATTERN),
-  // Same limits as registration: bcrypt only uses the first 72 bytes.
-  password: z.string().min(8).max(72),
+  // Same rules as registration (including bcrypt's 72-byte limit).
+  password: newPasswordField,
 });
 
 export function isResetTokenFormat(token: unknown): token is string {
