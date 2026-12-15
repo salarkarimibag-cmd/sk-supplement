@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { CheckCircle2 } from "lucide-react";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
+import FormField from "@/components/ui/FormField";
 import {
   CONTACT_MESSAGE_MAX_LENGTH,
   CONTACT_NAME_MAX_LENGTH,
@@ -74,46 +76,36 @@ export default function ContactForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 flex flex-col gap-4">
-      <div>
+      <FormField id={`${id}-name`} label="نام و نام خانوادگی" error={errors.name?.message}>
         <input
           type="text"
-          placeholder="نام و نام خانوادگی"
           autoComplete="name"
           maxLength={CONTACT_NAME_MAX_LENGTH}
           {...fieldProps("name")}
           className={inputClass}
         />
-        <FieldError fieldId={`${id}-name`} error={errors.name?.message} />
-      </div>
+      </FormField>
 
-      <div>
+      <FormField id={`${id}-email`} label="ایمیل" error={errors.email?.message}>
         <input
           type="email"
-          placeholder="ایمیل"
           autoComplete="email"
           maxLength={EMAIL_MAX_LENGTH}
           {...fieldProps("email")}
           className={inputClass}
         />
-        <FieldError fieldId={`${id}-email`} error={errors.email?.message} />
-      </div>
+      </FormField>
 
-      <div>
+      <FormField id={`${id}-message`} label="پیام شما" error={errors.message?.message}>
         <textarea
-          placeholder="پیام شما"
           rows={5}
           maxLength={CONTACT_MESSAGE_MAX_LENGTH}
           {...fieldProps("message")}
           className={inputClass}
         />
-        <FieldError fieldId={`${id}-message`} error={errors.message?.message} />
-      </div>
+      </FormField>
 
-      {serverError && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {serverError}
-        </p>
-      )}
+      <FormError message={serverError} />
 
       <button
         type="submit"

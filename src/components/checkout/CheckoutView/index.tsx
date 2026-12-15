@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,7 +10,9 @@ import { useRouter } from "next/navigation";
 import { CreditCard, Landmark, ShoppingBag } from "lucide-react";
 import BankCard from "@/components/checkout/BankCard";
 import Collapsible from "@/components/ui/Collapsible";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
+import FormField from "@/components/ui/FormField";
 import { useCart } from "@/context/CartContext";
 import { cardTransferSchema, type ShopCard } from "@/lib/cardPayment";
 import {
@@ -68,35 +70,6 @@ type TextFieldName = Exclude<keyof CheckoutValues, "paymentMethod" | "acceptedTe
 
 const inputClass =
   "w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
-
-/**
- * A visible label above its input, and the error under it. A placeholder
- * alone isn't a label: it disappears as soon as the buyer starts typing,
- * and not every screen reader announces it.
- */
-function Field({
-  id,
-  label,
-  error,
-  className,
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm text-zinc-700 dark:text-zinc-300">
-        {label}
-      </label>
-      {children}
-      <FieldError fieldId={id} error={error} />
-    </div>
-  );
-}
 
 function paymentOptionClass(selected: boolean) {
   return `flex cursor-pointer items-center gap-2 rounded border px-4 py-3 text-sm font-semibold ${
@@ -392,36 +365,36 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
           <h2 className="text-lg font-bold">اطلاعات تماس</h2>
           {/* autoComplete tells the browser what each field is, so it can
               fill in the buyer's saved details (and phones suggest them). */}
-          <Field id="email" label="ایمیل" error={errors.email?.message} className="mt-3">
+          <FormField id="email" label="ایمیل" error={errors.email?.message} className="mt-3">
             <input
               type="email"
               autoComplete="email"
               maxLength={EMAIL_MAX_LENGTH}
               {...fieldProps("email")}
             />
-          </Field>
+          </FormField>
         </div>
 
         <div>
           <h2 className="text-lg font-bold">اطلاعات ارسال</h2>
           <div className="mt-3 grid grid-cols-2 gap-3">
-            <Field id="firstName" label="نام" error={errors.firstName?.message}>
+            <FormField id="firstName" label="نام" error={errors.firstName?.message}>
               <input
                 type="text"
                 autoComplete="given-name"
                 maxLength={NAME_MAX_LENGTH}
                 {...fieldProps("firstName")}
               />
-            </Field>
-            <Field id="lastName" label="نام خانوادگی" error={errors.lastName?.message}>
+            </FormField>
+            <FormField id="lastName" label="نام خانوادگی" error={errors.lastName?.message}>
               <input
                 type="text"
                 autoComplete="family-name"
                 maxLength={NAME_MAX_LENGTH}
                 {...fieldProps("lastName")}
               />
-            </Field>
-            <Field id="province" label="استان" error={errors.province?.message}>
+            </FormField>
+            <FormField id="province" label="استان" error={errors.province?.message}>
               {/* A list, not free text: the shipping fee depends on it. */}
               <select autoComplete="address-level1" defaultValue="" {...fieldProps("province")}>
                 <option value="" disabled>
@@ -433,16 +406,16 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
                   </option>
                 ))}
               </select>
-            </Field>
-            <Field id="city" label="شهر" error={errors.city?.message}>
+            </FormField>
+            <FormField id="city" label="شهر" error={errors.city?.message}>
               <input
                 type="text"
                 autoComplete="address-level2"
                 maxLength={PLACE_MAX_LENGTH}
                 {...fieldProps("city")}
               />
-            </Field>
-            <Field
+            </FormField>
+            <FormField
               id="address"
               label="آدرس"
               error={errors.address?.message}
@@ -454,8 +427,8 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
                 maxLength={ADDRESS_MAX_LENGTH}
                 {...fieldProps("address")}
               />
-            </Field>
-            <Field id="postalCode" label="کد پستی" error={errors.postalCode?.message}>
+            </FormField>
+            <FormField id="postalCode" label="کد پستی" error={errors.postalCode?.message}>
               {/* Text with a numeric keyboard, not type="number", which would
                   drop a leading zero and add a spinner. */}
               <input
@@ -465,15 +438,15 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
                 placeholder="۱۰ رقم"
                 {...fieldProps("postalCode")}
               />
-            </Field>
-            <Field id="mobile" label="شماره موبایل" error={errors.mobile?.message}>
+            </FormField>
+            <FormField id="mobile" label="شماره موبایل" error={errors.mobile?.message}>
               <input
                 type="tel"
                 autoComplete="tel"
                 placeholder="۰۹۱۲۳۴۵۶۷۸۹"
                 {...fieldProps("mobile")}
               />
-            </Field>
+            </FormField>
           </div>
         </div>
 
@@ -531,7 +504,7 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     {/* autoComplete="off": these belong to this one transfer,
                         so the browser shouldn't suggest old values. */}
-                    <Field
+                    <FormField
                       id="trackingCode"
                       label="کد پیگیری واریز"
                       error={errors.trackingCode?.message}
@@ -542,8 +515,8 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
                         autoComplete="off"
                         {...fieldProps("trackingCode")}
                       />
-                    </Field>
-                    <Field
+                    </FormField>
+                    <FormField
                       id="cardLast4"
                       label="۴ رقم آخر کارت شما"
                       error={errors.cardLast4?.message}
@@ -555,7 +528,7 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
                         maxLength={4}
                         {...fieldProps("cardLast4")}
                       />
-                    </Field>
+                    </FormField>
                   </div>
                   <p className="mt-3 text-xs text-zinc-500">
                     سفارش پس از تأیید واریز توسط فروشگاه پردازش و ارسال می‌شود.
@@ -584,7 +557,7 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
             دریافت قیمت‌های به‌روز ناموفق بود. لطفاً صفحه را دوباره بارگذاری کنید.
           </p>
         )}
-        {serverError && <p className="text-sm text-red-600">{serverError}</p>}
+        <FormError message={serverError} />
 
         <div>
           <label className="flex cursor-pointer items-start gap-3 text-sm text-zinc-700 dark:text-zinc-300">

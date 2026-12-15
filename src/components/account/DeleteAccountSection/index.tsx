@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { useRouter } from "next/navigation";
 import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
 import PasswordInput from "@/components/ui/PasswordInput";
 import { deleteAccountFormSchema } from "@/lib/validation";
 
@@ -82,7 +83,7 @@ export default function DeleteAccountSection() {
         <FieldError fieldId="delete-account-password" error={errors.password?.message} />
       </div>
 
-      {serverError && <p className="text-sm text-red-600">{serverError}</p>}
+      <FormError message={serverError} />
 
       <div className="flex items-center gap-4">
         <button
