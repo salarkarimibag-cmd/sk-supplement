@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
-import FormField from "@/components/ui/FormField";
+import FormField, { fieldHintId } from "@/components/ui/FormField";
 import { formatNutritionFacts, type NutritionFact } from "@/lib/productDetails";
 import { productFormSchema } from "@/lib/productInput";
 
@@ -65,6 +65,13 @@ function emptyForm(defaultCategorySlug: string): FormState {
   };
 }
 
+// Shown under the fields whose purpose the label alone can't explain.
+const FIELD_HINTS: Partial<Record<keyof FormState, string>> = {
+  groupSlug: "محصولاتی که گروه یکسان دارند، طعم‌ها و سایزهای یک محصول حساب می‌شوند.",
+  packProductIds:
+    "فقط برای پک‌ها: محصولات داخل پک، با ویرگول جدا شده. فروش پک از موجودی این محصولات کم می‌کند و با تمام شدن هر کدام پک ناموجود می‌شود. موجودی خود پک فقط سقف تعداد فروش آن است.",
+};
+
 const inputClass =
   "w-full rounded border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
 
@@ -96,16 +103,21 @@ export default function ProductManager({
     return `${formId}-${name}`;
   }
 
-  // A field's id, its react-hook-form binding, and (while it has an error)
-  // aria-invalid plus a link to the message under it.
+  // A field's id, its react-hook-form binding, a link to its hint if it has
+  // one, and (while it has an error) aria-invalid plus a link to the message.
   function fieldProps(name: keyof FormState) {
     const fieldId = idFor(name);
-    return { id: fieldId, ...register(name), ...fieldErrorProps(fieldId, errors[name]?.message) };
+    const hintId = FIELD_HINTS[name] ? fieldHintId(fieldId) : undefined;
+    return {
+      id: fieldId,
+      ...register(name),
+      ...fieldErrorProps(fieldId, errors[name]?.message, hintId),
+    };
   }
 
-  /** What FormField needs for a field: the input's id, its label and its error. */
+  /** What FormField needs for a field: the input's id, its label, its hint and its error. */
   function fieldFrame(name: keyof FormState, label: string) {
-    return { id: idFor(name), label, error: errors[name]?.message };
+    return { id: idFor(name), label, hint: FIELD_HINTS[name], error: errors[name]?.message };
   }
 
   function startEdit(item: ProductItem) {
@@ -280,7 +292,6 @@ export default function ProductManager({
             type="text"
             dir="ltr"
             placeholder="whey-isolate"
-            title="محصولاتی که گروه یکسان دارند، طعم‌ها و سایزهای یک محصول حساب می‌شوند."
             {...fieldProps("groupSlug")}
             className={`text-end placeholder:text-end ${inputClass}`}
           />
@@ -293,7 +304,6 @@ export default function ProductManager({
             type="text"
             dir="ltr"
             placeholder="on1, on2"
-            title="فقط برای پک‌ها: محصولات داخل پک، با ویرگول جدا شده. فروش پک از موجودی این محصولات کم می‌کند و با تمام شدن هر کدام پک ناموجود می‌شود. موجودی خود پک فقط سقف تعداد فروش آن است."
             {...fieldProps("packProductIds")}
             className={`text-end placeholder:text-end ${inputClass}`}
           />
