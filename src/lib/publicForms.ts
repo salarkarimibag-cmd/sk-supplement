@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PRODUCT_ID_MAX_LENGTH } from "@/lib/productInput";
 import { emailField, requiredText } from "@/lib/validation";
 
 // Length limits for the public forms, shared by the schemas below and the
@@ -21,8 +22,15 @@ export const newsletterSchema = z.object({
 });
 
 // The text fields of the review form. The rating is picked with stars, so it
-// always has a value; the reviews API checks all of it again.
+// always has a value; reviewSchema below checks it on the server.
 export const reviewFormSchema = z.object({
   name: requiredText(REVIEW_NAME_MAX_LENGTH),
   comment: requiredText(REVIEW_COMMENT_MAX_LENGTH),
+});
+
+/** What the reviews API takes: the form's fields, the stars and the product. */
+export const reviewSchema = reviewFormSchema.extend({
+  rating: z.number().int().min(1).max(5),
+  /** Set when the review is about a product; left out for a review of the store. */
+  productId: z.string().min(1).max(PRODUCT_ID_MAX_LENGTH).optional(),
 });

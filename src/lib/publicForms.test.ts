@@ -4,7 +4,10 @@ import {
   CONTACT_NAME_MAX_LENGTH,
   contactMessageSchema,
   newsletterSchema,
+  REVIEW_COMMENT_MAX_LENGTH,
+  reviewSchema,
 } from "./publicForms";
+import { PRODUCT_ID_MAX_LENGTH } from "./productInput";
 
 const validMessage = { name: "علی", email: "ali@example.com", message: "سلام" };
 
@@ -56,5 +59,38 @@ describe("newsletterSchema", () => {
     expect(newsletterSchema.safeParse({ email: 42 }).success).toBe(false);
     expect(newsletterSchema.safeParse({ email: "not-an-email" }).success).toBe(false);
     expect(newsletterSchema.safeParse({ email: `${"a".repeat(250)}@x.com` }).success).toBe(false);
+  });
+});
+
+describe("reviewSchema", () => {
+  const validReview = { name: "علی", rating: 5, comment: "عالی بود" };
+
+  it("accepts a store review and a product review, trimming the text", () => {
+    const result = reviewSchema.safeParse({ name: " علی ", rating: 5, comment: " عالی بود " });
+    expect(result.success && result.data).toEqual(validReview);
+    expect(reviewSchema.safeParse({ ...validReview, productId: "p1" }).success).toBe(true);
+  });
+
+  it("takes only a whole rating from 1 to 5", () => {
+    for (const rating of [1, 5]) {
+      expect(reviewSchema.safeParse({ ...validReview, rating }).success).toBe(true);
+    }
+    for (const rating of [0, 6, 4.5, "5", null, undefined]) {
+      expect(reviewSchema.safeParse({ ...validReview, rating }).success).toBe(false);
+    }
+  });
+
+  it("rejects non-string, empty or overlong text instead of throwing", () => {
+    expect(reviewSchema.safeParse({ ...validReview, name: 123 }).success).toBe(false);
+    expect(reviewSchema.safeParse({ ...validReview, comment: "   " }).success).toBe(false);
+    const longComment = "ا".repeat(REVIEW_COMMENT_MAX_LENGTH + 1);
+    expect(reviewSchema.safeParse({ ...validReview, comment: longComment }).success).toBe(false);
+    expect(reviewSchema.safeParse(null).success).toBe(false);
+  });
+
+  it("rejects a product id no product could have", () => {
+    for (const productId of [42, null, "", "a".repeat(PRODUCT_ID_MAX_LENGTH + 1), { $ne: null }]) {
+      expect(reviewSchema.safeParse({ ...validReview, productId }).success).toBe(false);
+    }
   });
 });

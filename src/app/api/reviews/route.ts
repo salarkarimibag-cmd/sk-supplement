@@ -5,14 +5,7 @@ import { getClientIp, getOrSetDeviceId, isRateLimited } from "@/lib/rateLimit";
 import { getSessionUser } from "@/lib/auth";
 import { containsBannedWord } from "@/lib/bannedWords";
 import { getProductReviewsPage, hasPurchased, PRODUCT_REVIEWS_PAGE_SIZE } from "@/lib/reviews";
-
-interface ReviewBody {
-  /** Set when the review is about a product; omitted for a review of the store. */
-  productId?: string;
-  name?: string;
-  rating?: number;
-  comment?: string;
-}
+import { reviewSchema } from "@/lib/publicForms";
 
 const RATE_LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT_MAX = 3;
@@ -32,32 +25,19 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body: ReviewBody = (await request.json().catch(() => null)) ?? {};
-  // A non-string name or comment (e.g. a number) would make .trim() throw.
-  const name = typeof body.name === "string" ? body.name.trim() : undefined;
-  const rating = body.rating;
-  const comment = typeof body.comment === "string" ? body.comment.trim() : undefined;
-  const productId = body.productId;
-
-  if (productId !== undefined && typeof productId !== "string") {
-    return Response.json({ message: "محصول نامعتبر است." }, { status: 400 });
-  }
-
-  if (
-    !name ||
-    name.length > 100 ||
-    !comment ||
-    comment.length > 1000 ||
-    typeof rating !== "number" ||
-    !Number.isInteger(rating) ||
-    rating < 1 ||
-    rating > 5
-  ) {
+  const parsed = reviewSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    const badProduct = parsed.error.issues.some((issue) => issue.path[0] === "productId");
     return Response.json(
-      { message: "نام، امتیاز (بین ۱ تا ۵) و متن نظر الزامی هستند." },
+      {
+        message: badProduct
+          ? "محصول نامعتبر است."
+          : "نام، امتیاز (بین ۱ تا ۵) و متن نظر الزامی هستند.",
+      },
       { status: 400 }
     );
   }
+  const { name, rating, comment, productId } = parsed.data;
 
   if (containsBannedWord(name) || containsBannedWord(comment)) {
     return Response.json(
