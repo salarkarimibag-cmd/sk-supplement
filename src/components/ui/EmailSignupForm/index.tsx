@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import { ThumbsUp } from "lucide-react";
+import { MailCheck } from "lucide-react";
 import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import { newsletterSchema } from "@/lib/publicForms";
 import { EMAIL_MAX_LENGTH } from "@/lib/validation";
@@ -20,7 +20,9 @@ export default function EmailSignupForm({ className = "" }: EmailSignupFormProps
   // useId, not a fixed id: this form appears twice on the home page (the
   // newsletter section and the footer), and ids must be unique.
   const emailId = `${useId()}-email`;
-  const [succeeded, setSucceeded] = useState(false);
+  // The server's reply: sign-up isn't complete until the emailed link is used,
+  // so it tells the visitor to check their inbox.
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
@@ -46,20 +48,20 @@ export default function EmailSignupForm({ className = "" }: EmailSignupFormProps
         return;
       }
 
-      setSucceeded(true);
+      setSuccessMessage(data.message ?? "لینک تأیید عضویت به ایمیل شما فرستاده شد.");
     } catch {
       setServerError("خطایی رخ داد. دوباره تلاش کنید.");
     }
   }
 
-  if (succeeded) {
+  if (successMessage) {
     return (
       <p
         role="status"
-        className={`flex max-w-md items-center justify-center gap-2 text-sm font-bold text-emerald-500 ${className}`}
+        className={`flex max-w-md items-center justify-center gap-2 text-center text-sm leading-relaxed font-bold text-emerald-500 ${className}`}
       >
-        با موفقیت ثبت شد
-        <ThumbsUp aria-hidden="true" className="h-5 w-5 shrink-0" />
+        {successMessage}
+        <MailCheck aria-hidden="true" className="h-5 w-5 shrink-0" />
       </p>
     );
   }
