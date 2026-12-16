@@ -62,6 +62,7 @@ Checkout and money rules (keep these intact):
 - The server prices every order: clients send only product ids, quantities and a discount code (`src/lib/orderDraft.ts` → `priceCart`, `checkDiscount`). Never trust prices or totals from the request.
 - Payment methods: ZarinPal (`/api/payment` → `/checkout/callback`, `src/lib/zarinpal.ts`) and card-to-card (`/api/payment/card`, admin verifies). Allowed admin status changes per method live in `src/lib/orderStatus.ts`.
 - Status changes use a conditional update (filter on the current status) so each transition happens once; side effects (stock, discount usage) run only when that update succeeded, via `onOrderPaid` / `onOrderCancelled` in `src/lib/orderLifecycle.ts`.
+- The newsletter is double opt-in (`src/lib/newsletter.ts`): a sign-up stays pending, with a `confirmTokenHash`, until its emailed link is used, and is deleted if the link expires. Anything that emails subscribers must skip pending ones.
 - Public forms are rate-limited with `src/lib/rateLimit.ts` (ip + visitor cookie). The ip comes from `x-forwarded-for`, which only Vercel makes trustworthy: moving off Vercel means changing `getClientIp` first.
 - Prices are stored and shown in Toman; ZarinPal takes Rial, converted only inside `src/lib/zarinpal.ts`.
 

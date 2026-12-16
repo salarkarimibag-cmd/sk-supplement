@@ -6,6 +6,8 @@ interface SubscriberItem {
   id: string;
   email: string;
   ip: string;
+  /** Hasn't used the emailed confirmation link yet; gets no newsletter until then. */
+  pending: boolean;
   createdAt: string | null;
 }
 
@@ -36,6 +38,7 @@ export default function SubscriberManager({
         <thead>
           <tr className="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800">
             <th className="py-2 font-medium">ایمیل</th>
+            <th className="py-2 font-medium">وضعیت</th>
             <th className="py-2 font-medium">IP</th>
             <th className="py-2 font-medium">تاریخ عضویت</th>
             <th className="py-2 font-medium">عملیات</th>
@@ -44,7 +47,7 @@ export default function SubscriberManager({
         <tbody>
           {subscribers.length === 0 && (
             <tr>
-              <td colSpan={4} className="py-6 text-center text-zinc-500">
+              <td colSpan={5} className="py-6 text-center text-zinc-500">
                 هیچ مشترکی ثبت نشده است.
               </td>
             </tr>
@@ -53,6 +56,11 @@ export default function SubscriberManager({
             <tr key={item.id} className="border-b border-zinc-100 dark:border-zinc-900">
               <td className="py-2 font-semibold whitespace-nowrap" dir="ltr">
                 {item.email}
+              </td>
+              <td
+                className={`py-2 whitespace-nowrap ${item.pending ? "text-amber-600 dark:text-amber-500" : "text-emerald-600 dark:text-emerald-500"}`}
+              >
+                {item.pending ? "در انتظار تأیید" : "تأییدشده"}
               </td>
               <td className="py-2 whitespace-nowrap text-zinc-500" dir="ltr">
                 {item.ip}

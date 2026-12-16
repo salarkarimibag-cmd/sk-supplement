@@ -33,6 +33,8 @@ export default async function AdminSubscribersPage(props: PageProps<"/admin/subs
     id: String(subscriber._id),
     email: subscriber.email,
     ip: subscriber.ip ?? "—",
+    // Waiting for the emailed link (double opt-in); deleted if it expires.
+    pending: Boolean(subscriber.confirmTokenHash),
     createdAt: subscriber.createdAt ? new Date(subscriber.createdAt).toISOString() : null,
   }));
 
