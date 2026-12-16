@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     throw error;
   }
 
-  await createSessionCookie(user.id);
+  await createSessionCookie(user);
 
   return Response.json(
     { id: user.id, fullName: user.fullName, email: user.email, phone: user.phone },

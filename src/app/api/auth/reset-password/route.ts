@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
   const user = await UserModel.findByIdAndUpdate(resetToken.userId, {
     passwordHash: await hashPassword(password),
-    // Signs out every existing session (see isSessionStale in getSessionUser).
+    // Signs out every existing session (see isSessionRevoked in getSessionUser).
     passwordChangedAt: new Date(),
   });
   if (!user) {
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   await PasswordResetTokenModel.deleteMany({ userId: user._id });
 
   // Signs this browser in with a fresh session, issued after the change.
-  await createSessionCookie(user.id);
+  await createSessionCookie(user);
 
   return Response.json({ message: "رمز عبور شما تغییر کرد." });
 }

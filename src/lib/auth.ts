@@ -4,11 +4,10 @@ import { notFound, redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { connectToDatabase } from "@/lib/db";
-import { isSessionStale } from "@/lib/passwordReset";
+import { isSessionRevoked, sessionTtlSeconds, type SessionClaims } from "@/lib/sessionRules";
 import { UserModel } from "@/models/User";
 
 const SESSION_COOKIE = "session";
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 // The only algorithm sessions are signed with, and so the only one accepted.
 const SESSION_ALGORITHM = "HS256";
 // HS256 needs a key at least as long as its 256-bit (32-byte) output to be
@@ -52,23 +51,33 @@ export async function verifyPassword(password: string, hash: string | undefined)
   return hash !== undefined && matches;
 }
 
-async function createSessionToken(userId: string): Promise<string> {
-  return new SignJWT({ userId })
-    .setProtectedHeader({ alg: SESSION_ALGORITHM })
-    .setIssuedAt()
-    .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
-    .sign(getSecretKey());
+/** Who a session is for: enough to sign it and to pick its lifetime. */
+interface SessionSubject {
+  id: string;
+  isAdmin: boolean;
+  sessionVersion?: number;
 }
 
-export async function createSessionCookie(userId: string): Promise<void> {
-  const token = await createSessionToken(userId);
+/**
+ * Signs `user` in on this browser. The cookie carries the user's current
+ * sessionVersion (`sv`), so revokeAllSessions() can void it later, and lasts
+ * 7 days for an admin, 30 for everyone else.
+ */
+export async function createSessionCookie(user: SessionSubject): Promise<void> {
+  const ttlSeconds = sessionTtlSeconds(user.isAdmin);
+  const token = await new SignJWT({ userId: user.id, sv: user.sessionVersion ?? 0 })
+    .setProtectedHeader({ alg: SESSION_ALGORITHM })
+    .setIssuedAt()
+    .setExpirationTime(`${ttlSeconds}s`)
+    .sign(getSecretKey());
+
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
+    maxAge: ttlSeconds,
   });
 }
 
@@ -77,7 +86,17 @@ export async function clearSessionCookie(): Promise<void> {
   store.delete(SESSION_COOKIE);
 }
 
-async function getSession(): Promise<{ userId: string; issuedAt?: number } | null> {
+/**
+ * Signs the user out of every device: raising sessionVersion makes every
+ * cookie issued so far stop matching (see isSessionRevoked). This browser's
+ * cookie is one of them, so the caller should clear it too.
+ */
+export async function revokeAllSessions(userId: string): Promise<void> {
+  await connectToDatabase();
+  await UserModel.updateOne({ _id: userId }, { $inc: { sessionVersion: 1 } });
+}
+
+async function getSession(): Promise<({ userId: string } & SessionClaims) | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -86,9 +105,12 @@ async function getSession(): Promise<{ userId: string; issuedAt?: number } | nul
     const { payload } = await jwtVerify(token, getSecretKey(), {
       algorithms: [SESSION_ALGORITHM],
     });
-    return typeof payload.userId === "string"
-      ? { userId: payload.userId, issuedAt: payload.iat }
-      : null;
+    if (typeof payload.userId !== "string") return null;
+    return {
+      userId: payload.userId,
+      issuedAt: payload.iat,
+      version: typeof payload.sv === "number" ? payload.sv : undefined,
+    };
   } catch {
     return null;
   }
@@ -112,7 +134,7 @@ export const getSessionUser = cache(async () => {
   await connectToDatabase();
   const user = await UserModel.findById(session.userId).select("-passwordHash").lean();
   if (!user) return null;
-  if (isSessionStale(session.issuedAt, user.passwordChangedAt)) return null;
+  if (isSessionRevoked(session, user)) return null;
 
   // `.lean()` skips Mongoose's `id` virtual (it only exists on hydrated
   // documents, or with the mongoose-lean-virtuals plugin, which isn't

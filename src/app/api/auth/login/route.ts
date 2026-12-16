@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return Response.json({ message: "ایمیل یا رمز عبور اشتباه است." }, { status: 401 });
   }
 
-  await createSessionCookie(user.id);
+  await createSessionCookie(user);
 
   return Response.json({ id: user.id, fullName: user.fullName, email: user.email, phone: user.phone });
 }

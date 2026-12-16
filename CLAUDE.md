@@ -53,7 +53,7 @@ Set in `.env.local` (locally) and in Vercel. Never commit their values.
 
 SK Supplement — a Persian (RTL, `lang="fa"`) online supplement store. Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, MongoDB via Mongoose, zod for validation. Path alias `@/*` maps to `./src/*`.
 
-- `src/app/` — pages and route handlers (`api/`). `admin/` pages are gated by `requireAdmin()` (404 for non-admins) and `api/admin/` routes by `requireAdminApi()` (401 not logged in, 403 not admin), both in `src/lib/auth.ts` (JWT session cookie via `jose`).
+- `src/app/` — pages and route handlers (`api/`). `admin/` pages are gated by `requireAdmin()` (404 for non-admins) and `api/admin/` routes by `requireAdminApi()` (401 not logged in, 403 not admin), both in `src/lib/auth.ts` (JWT session cookie via `jose`). Sessions last 30 days (7 for admins) and are revoked by a password reset or "sign out of every device" (`src/lib/sessionRules.ts`).
 - `src/models/` — Mongoose schemas (Product, Order, DiscountCode, User, …). `src/lib/db.ts` caches the connection; `MONGODB_DB` selects the database (`sk-supplement-dev` for local and Preview, default `sk-supplement` in Production).
 - `src/lib/` — server logic and pure helpers. Keep pure logic (pricing, discounts, order status rules, validation schemas) in DB-free modules so it stays unit-testable.
 
