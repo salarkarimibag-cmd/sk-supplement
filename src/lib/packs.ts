@@ -59,6 +59,18 @@ export function packContentsError(
   return null;
 }
 
+/**
+ * Why a product can't be deleted, or null when it can: a pack that lists it
+ * would be left pointing at nothing, and since a pack's stock is the lowest
+ * of its contents (see packStock), it would show as out of stock for good.
+ * `packNames` are the names of the packs that list the product.
+ */
+export function productInPacksError(packNames: string[]): string | null {
+  if (packNames.length === 0) return null;
+  const list = packNames.map((name) => `«${name}»`).join("، ");
+  return `این محصول در پک ${list} آمده است. اول آن را از محتویات پک بردارید، بعد حذفش کنید.`;
+}
+
 /** The admin form's "on1, on2" text as ids; a Persian comma works too. */
 export function parsePackProductIds(text: string): string[] {
   return [

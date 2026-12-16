@@ -2,7 +2,8 @@ import { isValidObjectId } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { DiscountCodeModel, type DiscountCode } from "@/models/DiscountCode";
 import { requireAdminApi } from "@/lib/auth";
-import { discountInputSchema } from "@/lib/discounts";
+import { DUPLICATE_CODE_MESSAGE, discountInputSchema } from "@/lib/discounts";
+import { isDuplicateKeyError } from "@/lib/mongoErrors";
 import { revalidateHome } from "@/lib/revalidate";
 
 export async function PATCH(
@@ -48,7 +49,7 @@ export async function PATCH(
   if (fields.code !== existing.code) {
     const taken = await DiscountCodeModel.exists({ code: fields.code, _id: { $ne: id } });
     if (taken) {
-      return Response.json({ message: "این کد قبلاً ثبت شده است." }, { status: 409 });
+      return Response.json({ message: DUPLICATE_CODE_MESSAGE }, { status: 409 });
     }
   }
 
@@ -58,19 +59,33 @@ export async function PATCH(
   if (maxUses === null) unset.maxUses = "";
   if (minSubtotal === null) unset.minSubtotal = "";
 
-  const discount = await DiscountCodeModel.findByIdAndUpdate(
-    id,
-    {
-      $set: {
-        ...fields,
-        ...(expiresAt !== null && { expiresAt }),
-        ...(maxUses !== null && { maxUses }),
-        ...(minSubtotal !== null && { minSubtotal }),
+  let discount;
+  try {
+    discount = await DiscountCodeModel.findByIdAndUpdate(
+      id,
+      {
+        $set: {
+          ...fields,
+          ...(expiresAt !== null && { expiresAt }),
+          ...(maxUses !== null && { maxUses }),
+          ...(minSubtotal !== null && { minSubtotal }),
+        },
+        ...(Object.keys(unset).length > 0 && { $unset: unset }),
       },
-      ...(Object.keys(unset).length > 0 && { $unset: unset }),
-    },
-    { returnDocument: "after" }
-  );
+      { returnDocument: "after" }
+    );
+  } catch (error) {
+    // Another code was renamed to the same one at the same moment; the
+    // unique index on `code` rejects this save.
+    if (isDuplicateKeyError(error)) {
+      return Response.json({ message: DUPLICATE_CODE_MESSAGE }, { status: 409 });
+    }
+    throw error;
+  }
+  if (!discount) {
+    // Deleted between the read above and this update.
+    return Response.json({ message: "کد تخفیف پیدا نشد." }, { status: 404 });
+  }
 
   revalidateHome();
   return Response.json(discount);

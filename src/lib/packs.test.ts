@@ -5,6 +5,7 @@ import {
   packSavings,
   packStock,
   parsePackProductIds,
+  productInPacksError,
 } from "@/lib/packs";
 
 describe("packStock", () => {
@@ -123,5 +124,16 @@ describe("packContentsError", () => {
 
   it("rejects making a product a pack while another pack lists it", () => {
     expect(packContentsError("pack", ["whey"], found, true)).toMatch("پک دیگر");
+  });
+});
+
+describe("productInPacksError", () => {
+  it("lets a product no pack lists be deleted", () => {
+    expect(productInPacksError([])).toBeNull();
+  });
+
+  it("names every pack that lists the product", () => {
+    const message = productInPacksError(["پک حجم", "پک انرژی"]);
+    expect(message).toContain("«پک حجم»، «پک انرژی»");
   });
 });
