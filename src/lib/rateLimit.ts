@@ -4,6 +4,15 @@ import { cookies } from "next/headers";
 const VISITOR_COOKIE = "sk_visitor";
 const VISITOR_COOKIE_TTL_SECONDS = 60 * 60 * 24 * 365;
 
+/**
+ * The visitor's IP, for rate limiting. Trusts x-forwarded-for, which is only
+ * safe because the site runs on Vercel: Vercel overwrites the header with the
+ * one IP that connected, so a visitor can't send their own value
+ * (https://vercel.com/docs/headers/request-headers). Anywhere else this has
+ * to change: run directly, the header is whatever the visitor sent; behind
+ * nginx or a load balancer, the proxy appends to it, so the first entry is
+ * still the visitor's choice and the trusted one is the last the proxy added.
+ */
 export function getClientIp(request: Request): string {
   const forwardedFor = request.headers.get("x-forwarded-for");
   return forwardedFor?.split(",")[0]?.trim() || "unknown";
