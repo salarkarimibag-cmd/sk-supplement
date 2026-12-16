@@ -137,6 +137,9 @@ export function formatDiscountValue(discount: Pick<DiscountCode, "type" | "value
     : `${discount.value.toLocaleString("fa-IR")} تومان`;
 }
 
+/** The admin's answer (409) when a discount code is already taken. */
+export const DUPLICATE_CODE_MESSAGE = "این کد قبلاً ثبت شده است.";
+
 // What an admin may save as a discount code. A 100% (or larger) discount is
 // rejected because it makes the total zero, which ZarinPal can't charge.
 export const discountInputSchema = z

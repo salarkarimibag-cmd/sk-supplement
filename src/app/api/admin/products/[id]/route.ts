@@ -1,9 +1,9 @@
 import { connectToDatabase } from "@/lib/db";
-import { ProductModel } from "@/models/Product";
+import { ProductModel, type Product } from "@/models/Product";
 import { requireAdminApi } from "@/lib/auth";
 import { isDuplicateKeyError } from "@/lib/mongoErrors";
 import { toSetAndUnset } from "@/lib/mongoUpdate";
-import { packContentsSchema } from "@/lib/packs";
+import { packContentsSchema, productInPacksError } from "@/lib/packs";
 import { checkPackContents } from "@/lib/products";
 import { productDetailsSchema, withoutEmptyDetails } from "@/lib/productDetails";
 import { productInputErrorMessage, productUpdateSchema } from "@/lib/productInput";
@@ -96,6 +96,15 @@ export async function DELETE(
   const { id } = await params;
 
   await connectToDatabase();
+
+  const packs = await ProductModel.find({ packProductIds: id }, { _id: 0, name: 1 }).lean<
+    Pick<Product, "name">[]
+  >();
+  const inPacksError = productInPacksError(packs.map((pack) => pack.name));
+  if (inPacksError) {
+    return Response.json({ message: inPacksError }, { status: 409 });
+  }
+
   const product = await ProductModel.findOneAndDelete({ id });
 
   if (!product) {

@@ -1,7 +1,8 @@
 import { connectToDatabase } from "@/lib/db";
 import { DiscountCodeModel } from "@/models/DiscountCode";
 import { requireAdminApi } from "@/lib/auth";
-import { discountInputSchema } from "@/lib/discounts";
+import { DUPLICATE_CODE_MESSAGE, discountInputSchema } from "@/lib/discounts";
+import { isDuplicateKeyError } from "@/lib/mongoErrors";
 import { revalidateHome } from "@/lib/revalidate";
 
 export async function GET() {
@@ -28,15 +29,25 @@ export async function POST(request: Request) {
 
   const existing = await DiscountCodeModel.findOne({ code: input.code });
   if (existing) {
-    return Response.json({ message: "این کد قبلاً ثبت شده است." }, { status: 409 });
+    return Response.json({ message: DUPLICATE_CODE_MESSAGE }, { status: 409 });
   }
 
-  const discount = await DiscountCodeModel.create({
-    ...input,
-    expiresAt: input.expiresAt ?? undefined,
-    maxUses: input.maxUses ?? undefined,
-    minSubtotal: input.minSubtotal ?? undefined,
-  });
+  let discount;
+  try {
+    discount = await DiscountCodeModel.create({
+      ...input,
+      expiresAt: input.expiresAt ?? undefined,
+      maxUses: input.maxUses ?? undefined,
+      minSubtotal: input.minSubtotal ?? undefined,
+    });
+  } catch (error) {
+    // Two saves of the same code at once can both pass the check above; the
+    // unique index on `code` rejects the second one here.
+    if (isDuplicateKeyError(error)) {
+      return Response.json({ message: DUPLICATE_CODE_MESSAGE }, { status: 409 });
+    }
+    throw error;
+  }
 
   revalidateHome();
   return Response.json(discount, { status: 201 });
