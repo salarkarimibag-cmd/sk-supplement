@@ -30,6 +30,42 @@ export function shouldSendAlert(key: string, now: number, sent: Map<string, numb
   return true;
 }
 
+interface EmailFailure {
+  /** Which email failed, e.g. "customer:paid", "admin:return_requested", "password_reset". */
+  emailName: string;
+  orderId?: string;
+  message: string;
+}
+
+/** One alert an hour per email and error, however many orders it hits. */
+export function emailFailureAlertKey(failure: EmailFailure): string {
+  return `email:${failure.emailName}:${failure.message}`;
+}
+
+export function buildEmailFailureAlert(failure: EmailFailure, siteUrl: string) {
+  const fields = [
+    ["ایمیل", failure.emailName],
+    ["سفارش", failure.orderId ?? "—"],
+    ["خطا", failure.message],
+  ];
+  const advice = failure.orderId
+    ? "مشتری یا مدیر از این سفارش ایمیلی دریافت نکرد؛ در صورت نیاز خودتان پیگیری کنید."
+    : "این ایمیل به گیرنده نرسید.";
+  const footer = "جزئیات در Vercel، بخش Logs است. همین خطا تا یک ساعت دوباره ایمیل نمی‌شود.";
+
+  return {
+    subject: `ارسال ایمیل در SK Supplement ناموفق بود: ${failure.emailName}`,
+    text: [advice, ...fields.map(([label, value]) => `${label}: ${value}`), footer, siteUrl].join("\n"),
+    html: `<div dir="rtl">
+      <p>${advice}</p>
+      ${fields
+        .map(([label, value]) => `<p><strong>${label}:</strong> <span dir="ltr">${escapeHtml(value)}</span></p>`)
+        .join("")}
+      <p>${footer}</p>
+    </div>`,
+  };
+}
+
 export function buildErrorAlert(error: ServerError, siteUrl: string) {
   const fields = [
     ["صفحه", `${error.method} ${error.path.split("?")[0]}`],

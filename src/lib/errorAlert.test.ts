@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildErrorAlert, errorAlertKey, shouldSendAlert } from "./errorAlert";
+import {
+  buildEmailFailureAlert,
+  buildErrorAlert,
+  emailFailureAlertKey,
+  errorAlertKey,
+  shouldSendAlert,
+} from "./errorAlert";
 
 const error = {
   message: "connection refused",
@@ -58,6 +64,53 @@ describe("buildErrorAlert", () => {
 
   it("escapes the error text in the html", () => {
     const { html } = buildErrorAlert({ ...error, message: "<script>" }, "https://example.com");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).not.toContain("<script>");
+  });
+});
+
+const emailFailure = {
+  emailName: "customer:paid",
+  orderId: "665f1c2a9b1e8a0012345678",
+  message: "Resend responded 422",
+};
+
+describe("emailFailureAlertKey", () => {
+  it("treats the same failure on different orders as one error", () => {
+    expect(emailFailureAlertKey({ ...emailFailure, orderId: "another" })).toBe(
+      emailFailureAlertKey(emailFailure)
+    );
+  });
+
+  it("tells different emails apart", () => {
+    expect(emailFailureAlertKey({ ...emailFailure, emailName: "admin:paid" })).not.toBe(
+      emailFailureAlertKey(emailFailure)
+    );
+  });
+});
+
+describe("buildEmailFailureAlert", () => {
+  it("names the email, the order and the error", () => {
+    const alert = buildEmailFailureAlert(emailFailure, "https://example.com");
+    expect(alert.subject).toContain("customer:paid");
+    expect(alert.text).toContain("665f1c2a9b1e8a0012345678");
+    expect(alert.text).toContain("Resend responded 422");
+  });
+
+  it("works for an email that isn't about an order", () => {
+    const alert = buildEmailFailureAlert(
+      { emailName: "password_reset", message: "timeout" },
+      "https://example.com"
+    );
+    expect(alert.text).toContain("password_reset");
+    expect(alert.text).toContain("سفارش: —");
+  });
+
+  it("escapes the error text in the html", () => {
+    const { html } = buildEmailFailureAlert(
+      { ...emailFailure, message: "<script>" },
+      "https://example.com"
+    );
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
   });

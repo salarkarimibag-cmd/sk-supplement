@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { reportEmailFailure } from "@/lib/alerts";
 import { connectToDatabase } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import {
@@ -69,9 +70,15 @@ export async function POST(request: Request) {
 
     // Sent after the response, so the reply takes the same time for
     // registered and unknown emails (a slower reply would give it away).
-    after(() =>
-      sendEmail({ to: user.email, ...buildPasswordResetEmail(buildResetUrl(SITE_URL, token)) })
-    );
+    // The user has already been told it was sent, so a failure is reported
+    // to the site owner instead.
+    after(async () => {
+      try {
+        await sendEmail({ to: user.email, ...buildPasswordResetEmail(buildResetUrl(SITE_URL, token)) });
+      } catch (error) {
+        await reportEmailFailure({ emailName: "password_reset" }, error);
+      }
+    });
   }
 
   return Response.json({ message: SENT_MESSAGE });
