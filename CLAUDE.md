@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run seed*` / `npm run set-admin <email>` / `npm run normalize-emails` / `npm run reset-ratings-and-sales` — one-off scripts in `scripts/`; they load `.env.local`, so they hit the dev database unless `MONGODB_DB` is set in the shell
 - `npm run backup-db -- [database]` / `npm run restore-db -- <folder> <database>` — back up a database into the git-ignored `backups/` (customer data: never commit it) and restore one into a new, empty database
 
-Tests are unit tests for pure logic in `src/lib/*.ts` (colocated as `*.test.ts`) — no database or browser involved (`db.test.ts` mocks mongoose). CI (`.github/workflows/ci.yml`) runs lint, the type check and tests. `npm run typecheck` runs `next typegen` before `tsc`, since `PageProps<"/route">` types are generated.
+Tests are unit tests for pure logic in `src/lib/*.ts` (colocated as `*.test.ts`) — no database or browser involved (`db.test.ts` mocks mongoose). CI (`.github/workflows/ci.yml`) runs lint, the type check and tests. The Node version is pinned in `package.json` `engines` (`22.x`); Vercel builds with it, so change it together with `node-version` in both workflows. `npm run typecheck` runs `next typegen` before `tsc`, since `PageProps<"/route">` types are generated.
 
 Before calling a change done, run `npm run lint`, `npm run typecheck` and `npm test` locally (and `npm run build` when routes, types or config changed) — don't leave failures for CI to find.
 
