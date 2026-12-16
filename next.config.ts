@@ -1,14 +1,41 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
+
+// Where the browser may load things from: only this site. If someone ever
+// gets HTML into a page (a review, a compromised package), it can't pull in
+// a script from elsewhere, embed a plugin, repoint relative links with
+// <base>, or send a form to another site. Inline scripts stay allowed
+// ('unsafe-inline'): the theme script in layout.tsx and Next's own need it,
+// and the strict alternative (a nonce per request) would make every page
+// render on each request instead of being served static. See "Without
+// Nonces" in Next's content-security-policy guide.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  // In development React uses eval() to rebuild server error stacks, and
+  // Vercel Analytics loads its debug script from its CDN; deployed, it's
+  // served from this site (/_vercel/insights).
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  // Nobody may show the site inside an <iframe> on their own page, where
+  // invisible buttons could be laid over it to trick shoppers into clicks
+  // ("clickjacking").
+  "frame-ancestors 'none'",
+  // Not on the local http dev server, which has no https to upgrade to.
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
 // Sent with every response. Strict-Transport-Security isn't here because
 // Vercel already adds it (max-age of two years) for the custom domain.
 const securityHeaders = [
-  // Nobody may show the site inside an <iframe> on their own page, where
-  // invisible buttons could be laid over it to trick shoppers into clicks
-  // ("clickjacking"). X-Frame-Options covers older browsers;
-  // frame-ancestors is the modern equivalent.
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  // frame-ancestors above, for older browsers that don't read it.
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
   // Browsers must trust the declared Content-Type instead of guessing, so a
   // file can't be "sniffed" into running as a script.
   { key: "X-Content-Type-Options", value: "nosniff" },
