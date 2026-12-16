@@ -2,10 +2,35 @@ import { describe, expect, it } from "vitest";
 import {
   capQuantity,
   expandStockLines,
+  LOW_STOCK_THRESHOLD,
   MAX_PER_ORDER,
   orderLimit,
   remainingToAdd,
+  shopperStock,
 } from "./stock";
+
+describe("shopperStock", () => {
+  it("keeps stock up to MAX_PER_ORDER and caps the rest one above it", () => {
+    expect(shopperStock(3)).toBe(3);
+    expect(shopperStock(MAX_PER_ORDER)).toBe(MAX_PER_ORDER);
+    expect(shopperStock(500)).toBe(MAX_PER_ORDER + 1);
+  });
+
+  it("shows oversold stock as sold out", () => {
+    expect(shopperStock(-2)).toBe(0);
+  });
+
+  it("changes nothing the shop's pages decide from stock", () => {
+    for (let stock = -3; stock <= 40; stock++) {
+      const shown = shopperStock(stock);
+      expect(shown > 0).toBe(stock > 0);
+      expect(shown <= LOW_STOCK_THRESHOLD).toBe(stock <= LOW_STOCK_THRESHOLD);
+      expect(shown > MAX_PER_ORDER).toBe(stock > MAX_PER_ORDER);
+      expect(orderLimit(shown)).toBe(Math.max(0, orderLimit(stock)));
+      expect(remainingToAdd(shown, 4)).toBe(remainingToAdd(stock, 4));
+    }
+  });
+});
 
 describe("expandStockLines", () => {
   it("leaves ordinary lines as they are", () => {

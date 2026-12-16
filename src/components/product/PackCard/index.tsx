@@ -8,6 +8,7 @@ import StarRating from "@/components/ui/StarRating";
 import type { CatalogProduct } from "@/data/catalog";
 import { packSavings } from "@/lib/packs";
 import type { PackProduct } from "@/lib/products";
+import { shopperStock } from "@/lib/stock";
 
 interface PackCardProps {
   pack: CatalogProduct;
@@ -67,7 +68,7 @@ export default function PackCard({ pack, products }: PackCardProps) {
           name={pack.name}
           price={pack.price}
           imageUrl={pack.imageUrl}
-          stock={pack.stock}
+          stock={shopperStock(pack.stock)}
         />
       </div>
     </article>

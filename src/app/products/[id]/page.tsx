@@ -33,6 +33,7 @@ import { getProductReviewsPage, PRODUCT_REVIEWS_PAGE_SIZE } from "@/lib/reviews"
 import { SALES_OPEN } from "@/lib/sales";
 import { pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
+import { shopperStock } from "@/lib/stock";
 import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/structuredData";
 import {
   buildVariantOptions,
@@ -236,7 +237,7 @@ export default async function ProductPage(props: PageProps<"/products/[id]">) {
                 price: product.price,
                 imageUrl: product.imageUrl,
                 inStock: product.inStock,
-                stock: product.stock,
+                stock: shopperStock(product.stock),
               }}
             />
           </div>

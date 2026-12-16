@@ -64,6 +64,7 @@ Checkout and money rules (keep these intact):
 - Status changes use a conditional update (filter on the current status) so each transition happens once; side effects (stock, discount usage) run only when that update succeeded, via `onOrderPaid` / `onOrderCancelled` in `src/lib/orderLifecycle.ts`.
 - The newsletter is double opt-in (`src/lib/newsletter.ts`): a sign-up stays pending, with a `confirmTokenHash`, until its emailed link is used, and is deleted if the link expires. Anything that emails subscribers must skip pending ones.
 - Public forms are rate-limited with `src/lib/rateLimit.ts` (ip + visitor cookie). The ip comes from `x-forwarded-for`, which only Vercel makes trustworthy: moving off Vercel means changing `getClientIp` first.
+- Exact stock is business data: anything that hands stock to the browser (a client component prop, a public API) passes it through `shopperStock` (`src/lib/stock.ts`). Admin pages show the real count.
 - Prices are stored and shown in Toman; ZarinPal takes Rial, converted only inside `src/lib/zarinpal.ts`.
 
 API route handlers (`src/app/api/**/route.ts`):

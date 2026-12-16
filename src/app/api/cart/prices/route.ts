@@ -4,6 +4,7 @@ import type { CartCatalogEntry } from "@/lib/cartSync";
 import { releaseExpiredReservations } from "@/lib/orderLifecycle";
 import { PRODUCT_ID_MAX_LENGTH } from "@/lib/productInput";
 import { withPackStock } from "@/lib/products";
+import { shopperStock } from "@/lib/stock";
 import { ProductModel, type Product } from "@/models/Product";
 
 // z.string() items, so a JSON object such as {"$ne": null} is rejected here
@@ -14,8 +15,9 @@ const cartPricesSchema = z.object({
 
 // The current name, price, photo and stock of the products in a cart, so
 // checkout can replace what the browser saved with what the order will
-// actually be charged and allowed (see syncCartItems). The order routes
-// still price and stock-check every order themselves.
+// actually be charged and allowed (see syncCartItems). Stock is capped like
+// on the shop's pages (shopperStock): anyone can call this with any product
+// id. The order routes still price and stock-check every order themselves.
 export async function POST(request: Request) {
   const parsed = cartPricesSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -31,5 +33,14 @@ export async function POST(request: Request) {
     { _id: 0, id: 1, name: 1, price: 1, imageUrl: 1, stock: 1, packProductIds: 1 }
   ).lean<(CartCatalogEntry & Pick<Product, "packProductIds">)[]>();
 
-  return Response.json({ products: await withPackStock(products) });
+  const withStock = await withPackStock(products);
+  return Response.json({
+    products: withStock.map(({ id, name, price, imageUrl, stock }) => ({
+      id,
+      name,
+      price,
+      imageUrl,
+      stock: shopperStock(stock),
+    })),
+  });
 }
