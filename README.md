@@ -15,6 +15,8 @@ An online store for sports supplements, built with Next.js (App Router), TypeScr
 
 ### 1. Install dependencies
 
+Use Node.js 22 (the `engines` field in `package.json`; CI and Vercel use the same version).
+
 ```bash
 npm install
 ```
