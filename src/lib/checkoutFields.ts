@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { toEnglishDigits } from "@/lib/cardPayment";
+import { toEnglishDigits } from "@/lib/digits";
 import { IRAN_PROVINCES } from "@/lib/shipping";
 import { VALIDATION_MESSAGES, emailField, mobileField, requiredText } from "@/lib/validation";
 
@@ -7,10 +7,6 @@ import { VALIDATION_MESSAGES, emailField, mobileField, requiredText } from "@/li
 // the order API (orderRequestSchema), so the two can't drift apart. The
 // Persian messages (most from src/lib/validation.ts) are what the form shows
 // under each field.
-
-// normalizeMobile moved to validation.ts, where registration uses it too;
-// re-exported here so existing imports keep working.
-export { normalizeMobile } from "@/lib/validation";
 
 // Length limits, also used as the inputs' maxLength.
 export const NAME_MAX_LENGTH = 100;
