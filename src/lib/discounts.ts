@@ -140,6 +140,9 @@ export function formatDiscountValue(discount: Pick<DiscountCode, "type" | "value
 /** The admin's answer (409) when a discount code is already taken. */
 export const DUPLICATE_CODE_MESSAGE = "این کد قبلاً ثبت شده است.";
 
+/** The longest discount code an admin can save, so no longer code can exist. */
+export const DISCOUNT_CODE_MAX_LENGTH = 30;
+
 // What an admin may save as a discount code. A 100% (or larger) discount is
 // rejected because it makes the total zero, which ZarinPal can't charge.
 export const discountInputSchema = z
@@ -148,7 +151,10 @@ export const discountInputSchema = z
       .string()
       .trim()
       .toUpperCase()
-      .regex(/^[A-Z0-9_-]{3,30}$/, "کد باید ۳ تا ۳۰ حرف انگلیسی، عدد، - یا _ باشد."),
+      .regex(
+        new RegExp(`^[A-Z0-9_-]{3,${DISCOUNT_CODE_MAX_LENGTH}}$`),
+        "کد باید ۳ تا ۳۰ حرف انگلیسی، عدد، - یا _ باشد."
+      ),
     type: z.enum(["percent", "fixed"]),
     value: z.number().int("مقدار باید عدد صحیح باشد.").positive("مقدار باید بیشتر از صفر باشد."),
     active: z.boolean(),

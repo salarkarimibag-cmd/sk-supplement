@@ -12,6 +12,9 @@ import {
 // appear in URLs, so nothing that would need escaping there.
 const slugPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+/** The longest product id an admin can save, so no longer id can exist. */
+export const PRODUCT_ID_MAX_LENGTH = 100;
+
 // The main fields of a product; brand, label details and group have their
 // own schemas (productDetailsSchema, productGroupSchema). Each is checked as
 // a string or number first, so a wrong type is a validation error (400),
@@ -35,7 +38,7 @@ const productFieldsSchema = z.object({
 
 /** What an admin sends to create a product. */
 export const productCreateSchema = productFieldsSchema.extend({
-  id: z.string().trim().max(100).regex(slugPattern),
+  id: z.string().trim().max(PRODUCT_ID_MAX_LENGTH).regex(slugPattern),
   description: productFieldsSchema.shape.description.optional(),
   flavor: productFieldsSchema.shape.flavor.optional(),
   size: productFieldsSchema.shape.size.optional(),

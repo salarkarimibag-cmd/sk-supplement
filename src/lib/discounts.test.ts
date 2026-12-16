@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  DISCOUNT_CODE_MAX_LENGTH,
   calculateDiscountAmount,
   checkDiscount,
   discountFormSchema,
@@ -244,6 +245,13 @@ describe("discountInputSchema", () => {
     expect(discountInputSchema.safeParse({ ...valid, code: "WEL COME" }).success).toBe(false);
     expect(discountInputSchema.safeParse({ ...valid, code: "تخفیف" }).success).toBe(false);
     expect(discountInputSchema.safeParse({ ...valid, code: "AB" }).success).toBe(false);
+  });
+
+  it("allows 3 to DISCOUNT_CODE_MAX_LENGTH characters", () => {
+    const longest = "A".repeat(DISCOUNT_CODE_MAX_LENGTH);
+    expect(discountInputSchema.safeParse({ ...valid, code: "ABC" }).success).toBe(true);
+    expect(discountInputSchema.safeParse({ ...valid, code: longest }).success).toBe(true);
+    expect(discountInputSchema.safeParse({ ...valid, code: `${longest}A` }).success).toBe(false);
   });
 
   it("validates the expiry date and usage limit", () => {

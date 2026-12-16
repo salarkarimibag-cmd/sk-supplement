@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { connectToDatabase } from "@/lib/db";
 import { checkDiscountForVisitor } from "@/lib/discountLookup";
+import { DISCOUNT_CODE_MAX_LENGTH } from "@/lib/discounts";
 import { contactSchema } from "@/lib/checkoutFields";
 import { orderRequestSchema } from "@/lib/orderDraft";
 import { discountableSubtotal } from "@/lib/pricing";
@@ -12,7 +13,7 @@ import { ProductModel, type Product } from "@/models/Product";
 // products and quantities, the same as an order: the amount off is worked out
 // from the catalog's prices, not from a total the browser sent.
 const validateSchema = z.object({
-  code: z.string().trim().min(1),
+  code: z.string().trim().min(1).max(DISCOUNT_CODE_MAX_LENGTH),
   items: orderRequestSchema.shape.items,
   contact: z.unknown().optional(),
 });
