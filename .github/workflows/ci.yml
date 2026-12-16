@@ -21,3 +21,6 @@ jobs:
       # tsc alone would report them as missing.
       - run: npm run typecheck
       - run: npm test
+      # Order, payment and stock code against a throwaway MongoDB replica set
+      # (transactions need one, as on Atlas). Downloads the MongoDB binary.
+      - run: npm run test:db

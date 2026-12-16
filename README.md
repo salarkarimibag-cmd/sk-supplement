@@ -80,6 +80,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | `npm run lint` | Lint with ESLint |
 | `npm test` | Run the Vitest unit test suite once |
 | `npm run test:watch` | Run Vitest in watch mode |
+| `npm run test:db` | Run the database tests against a throwaway in-memory MongoDB (downloads MongoDB on first run) |
 | `npm run seed:brand-products` | Seed products |
 | `npm run seed:categories` | Seed category content |
 | `npm run seed:blogs` | Seed blog posts |
@@ -92,7 +93,9 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Unit tests (Vitest) cover pure logic in `src/lib/*.ts` — things like discount calculation, product sorting/filtering, and IP parsing — colocated as `*.test.ts` next to the code they test. No database, server, or browser is involved. There's no end-to-end or component test coverage yet.
 
-GitHub Actions runs `npm run lint` and `npm test` (`.github/workflows/ci.yml`) on every pull request to `master`.
+Database tests (`*.db.test.ts`, run with `npm run test:db`) check the order, payment and stock code against a real MongoDB replica set started in memory for the run: transactions roll back on failure, and concurrent requests count an order once.
+
+GitHub Actions runs `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:db` (`.github/workflows/ci.yml`) on every pull request to `master`.
 
 Another workflow (`.github/workflows/backup.yml`) backs up the production database every night, encrypts it and keeps 14 days of backups as workflow artifacts. It needs the `MONGODB_URI` and `BACKUP_PASSPHRASE` repository secrets; restore steps are in the file's header comment.
 
