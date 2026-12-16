@@ -1,22 +1,13 @@
 import type { ReactNode } from "react";
-import { redirect } from "next/navigation";
-import { getSessionUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import AdminTabs from "@/components/admin/AdminTabs";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const user = await getSessionUser();
-  if (!user) redirect("/account/login");
-
-  if (!user.isAdmin) {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-6 py-16 text-center">
-        <h1 className="text-2xl font-bold">دسترسی غیرمجاز</h1>
-        <p className="mt-3 text-zinc-600 dark:text-zinc-400">
-          این صفحه فقط برای مدیران سایت در دسترس است.
-        </p>
-      </div>
-    );
-  }
+  // Keeps the panel's heading and tabs from anyone who isn't an admin: they get
+  // the same 404 the pages give. This isn't the guard itself: a layout doesn't
+  // re-render on navigation and doesn't stop its pages from running, so
+  // every admin page still calls requireAdmin() too.
+  await requireAdmin();
 
   return (
     <div className="mx-auto w-full max-w-4xl px-6 py-12">

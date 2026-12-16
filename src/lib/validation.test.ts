@@ -5,6 +5,7 @@ import {
   loginFormSchema,
   mobileField,
   newPasswordField,
+  normalizeMobile,
   registerFormSchema,
   registerSchema,
   requiredText,
@@ -39,6 +40,18 @@ describe("emailField", () => {
   it("says required when empty and invalid otherwise, in Persian", () => {
     expect(firstMessage(emailField.safeParse(""))).toBe(VALIDATION_MESSAGES.required);
     expect(firstMessage(emailField.safeParse("ali@"))).toBe(VALIDATION_MESSAGES.invalidEmail);
+  });
+});
+
+describe("normalizeMobile", () => {
+  it("brings the usual ways of writing a mobile number to 09xxxxxxxxx", () => {
+    expect(normalizeMobile("09123456789")).toBe("09123456789");
+    expect(normalizeMobile("۰۹۱۲ ۳۴۵ ۶۷۸۹")).toBe("09123456789");
+    expect(normalizeMobile("+98 912 345 6789")).toBe("09123456789");
+    expect(normalizeMobile("00989123456789")).toBe("09123456789");
+    expect(normalizeMobile("989123456789")).toBe("09123456789");
+    expect(normalizeMobile("9123456789")).toBe("09123456789");
+    expect(normalizeMobile("0912-345-6789")).toBe("09123456789");
   });
 });
 

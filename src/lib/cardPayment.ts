@@ -26,9 +26,6 @@ export function formatCardNumber(number: string): string {
   return number.replace(/(\d{4})(?=\d)/g, "$1 ");
 }
 
-// Moved to its own module; re-exported so existing imports keep working.
-export { toEnglishDigits };
-
 // Bank receipts call this «کد پیگیری» or «شماره مرجع»; it's digits on most
 // receipts, but some banks include letters, so both are accepted.
 export const cardTransferSchema = z.object({

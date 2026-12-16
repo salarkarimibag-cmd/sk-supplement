@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   acceptedTermsSchema,
   contactSchema,
-  normalizeMobile,
   normalizePostalCode,
   shippingAddressSchema,
 } from "./checkoutFields";
@@ -30,18 +29,6 @@ const address = {
   address: "خیابان آزادی، پلاک ۱",
   postalCode: "1234567890",
 };
-
-describe("normalizeMobile", () => {
-  it("brings the usual ways of writing a mobile number to 09xxxxxxxxx", () => {
-    expect(normalizeMobile("09123456789")).toBe("09123456789");
-    expect(normalizeMobile("۰۹۱۲ ۳۴۵ ۶۷۸۹")).toBe("09123456789");
-    expect(normalizeMobile("+98 912 345 6789")).toBe("09123456789");
-    expect(normalizeMobile("00989123456789")).toBe("09123456789");
-    expect(normalizeMobile("989123456789")).toBe("09123456789");
-    expect(normalizeMobile("9123456789")).toBe("09123456789");
-    expect(normalizeMobile("0912-345-6789")).toBe("09123456789");
-  });
-});
 
 describe("normalizePostalCode", () => {
   it("converts Persian digits and removes spaces and dashes", () => {
