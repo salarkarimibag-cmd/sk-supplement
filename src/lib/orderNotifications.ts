@@ -1,3 +1,4 @@
+import { reportEmailFailure } from "@/lib/alerts";
 import { connectToDatabase } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import {
@@ -73,7 +74,7 @@ export async function sendOrderEmail(order: NotifiableOrder, kind: OrderEmailKin
     const email = buildOrderEmail({ ...base, kind, hasAccount: Boolean(order.userId) });
     await sendEmail({ to: order.contact.email, ...email });
   } catch (error) {
-    console.error(`Could not send the "${kind}" email for order ${String(order._id)}:`, error);
+    await reportEmailFailure({ emailName: `customer:${kind}`, orderId: String(order._id) }, error);
   }
 }
 
@@ -108,6 +109,6 @@ export async function sendAdminOrderEmail(
     });
     await Promise.all(admins.map((admin) => sendEmail({ to: admin.email, ...email })));
   } catch (error) {
-    console.error(`Could not send the admin "${kind}" email for order ${String(order._id)}:`, error);
+    await reportEmailFailure({ emailName: `admin:${kind}`, orderId: String(order._id) }, error);
   }
 }

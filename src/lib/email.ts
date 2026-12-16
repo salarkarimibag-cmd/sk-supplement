@@ -1,3 +1,8 @@
+// Resend normally answers within a second. Without a limit, a request that
+// hangs would keep the work in after() (and the serverless function running
+// it) waiting until the platform kills it, and nothing would be logged.
+export const EMAIL_TIMEOUT_MS = 10_000;
+
 interface EmailMessage {
   to: string;
   subject: string;
@@ -32,6 +37,9 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ from, ...message }),
+    // Rejects with a TimeoutError once the limit passes; callers catch it
+    // like any other failed send.
+    signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
   });
 
   if (!response.ok) {
