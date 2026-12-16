@@ -70,6 +70,7 @@ API route handlers (`src/app/api/**/route.ts`):
 - Check access first: `const admin = await requireAdminApi(); if (admin instanceof Response) return admin;` in `api/admin/`, `getSessionUser()` where the data belongs to a customer.
 - Treat input as untrusted. Read the body with `await request.json().catch(() => null)`, validate it (prefer a zod schema in `src/lib/`), and check `_id` params with `isValidObjectId` before querying — bad input must get a 4xx, never a 500.
 - Errors are `Response.json({ message: "…" }, { status })` with a Persian message and a fitting status (400 invalid, 401 not logged in, 403 logged in but not allowed, 404 not found, 409 conflict, 429 rate-limited).
+- `src/proxy.ts` refuses a POST, PATCH or DELETE to `/api/` whose `Origin` isn't this site (CSRF; `src/lib/sameOrigin.ts`). A route meant to be called from another site (e.g. a payment gateway's webhook) has to be let through there.
 - Use the existing helpers: `escapeRegex` for user text inside `$regex`, `getSafeRedirectPath` for `?next=`-style redirects, `toSetAndUnset` (`src/lib/mongoUpdate.ts`) for partial updates that may clear fields.
 
 Models: documents already in the database won't have a newly added field, so make it optional (or write a migration script in `scripts/`). Then update everything that writes it — the admin form, the API validation and the seed scripts.
