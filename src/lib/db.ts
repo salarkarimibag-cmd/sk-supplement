@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose, { type ClientSession } from "mongoose";
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -39,4 +39,19 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
     throw error;
   }
   return cached.conn;
+}
+
+/**
+ * Runs `work` in a MongoDB transaction: its writes are saved together or not
+ * at all, so an order's status can't change without its stock and counts
+ * changing with it. Every query inside must be given `session`; one without
+ * it runs outside the transaction. Its queries must also run one after
+ * another, never in Promise.all (the driver doesn't support that). The driver
+ * reruns `work` after a transient error (two transactions writing the same
+ * product at once, say), so it must do database work only: send emails and
+ * the like after it returns. Needs a replica set, which Atlas always is.
+ */
+export async function withTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
+  const { connection } = await connectToDatabase();
+  return connection.transaction(work);
 }

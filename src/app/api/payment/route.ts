@@ -4,7 +4,7 @@ import { requestZarinPalPayment } from "@/lib/zarinpal";
 import { getSessionUser } from "@/lib/auth";
 import { buildOrderDraft, orderRequestSchema, reserveDraftStock } from "@/lib/orderDraft";
 import { releaseExpiredReservations } from "@/lib/orderLifecycle";
-import { releaseStock } from "@/lib/products";
+import { releaseUnsavedReservation } from "@/lib/products";
 import { getClientIp, getOrSetDeviceId, isRateLimited } from "@/lib/rateLimit";
 import { SALES_CLOSED_MESSAGE, SALES_OPEN } from "@/lib/sales";
 import { SITE_URL } from "@/lib/site";
@@ -102,6 +102,6 @@ export async function POST(request: Request) {
 
     return Response.json({ url: result.paymentUrl });
   } finally {
-    if (!orderSaved) await releaseStock(draft.items);
+    if (!orderSaved) await releaseUnsavedReservation(draft.items);
   }
 }
