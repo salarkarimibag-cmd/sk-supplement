@@ -2,11 +2,22 @@
 
 import { useRouter } from "next/navigation";
 
-export default function LogoutButton() {
+/**
+ * Signs out of this browser, or with `allDevices` of every browser the user
+ * is logged in on (after a confirmation, since the other devices will have
+ * to log in again).
+ */
+export default function LogoutButton({ allDevices = false }: { allDevices?: boolean }) {
   const router = useRouter();
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    if (
+      allDevices &&
+      !confirm("از حساب خود در همه‌ی دستگاه‌ها، از جمله همین دستگاه، خارج می‌شوید. ادامه می‌دهید؟")
+    ) {
+      return;
+    }
+    await fetch(allDevices ? "/api/auth/logout-all" : "/api/auth/logout", { method: "POST" });
     router.push("/account/login");
     router.refresh();
   }
@@ -17,7 +28,7 @@ export default function LogoutButton() {
       onClick={handleLogout}
       className="cursor-pointer rounded border border-zinc-300 px-6 py-2.5 text-sm font-semibold dark:border-zinc-700"
     >
-      خروج از حساب
+      {allDevices ? "خروج از همه‌ی دستگاه‌ها" : "خروج از حساب"}
     </button>
   );
 }

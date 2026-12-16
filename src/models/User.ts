@@ -10,6 +10,10 @@ export interface User {
   // Set when the password is reset; sessions issued before it are rejected
   // (see isSessionStale). Missing on users who never reset their password.
   passwordChangedAt?: Date;
+  // Raised by "sign out of every device"; each session cookie carries the
+  // value it was issued with and stops working once they differ (see
+  // isSessionRevoked). Missing until the first time, which counts as 0.
+  sessionVersion?: number;
   createdAt: string;
 }
 
@@ -21,6 +25,7 @@ const UserSchema = new Schema<User>(
     passwordHash: { type: String, required: true },
     isAdmin: { type: Boolean, required: true, default: false },
     passwordChangedAt: { type: Date },
+    sessionVersion: { type: Number },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

@@ -34,7 +34,7 @@ export default async function ProfilePage() {
         </div>
       </dl>
 
-      <div className="mt-8 flex items-center gap-4">
+      <div className="mt-8 flex flex-wrap items-center gap-4">
         <Link
           href="/account/orders"
           className="rounded border border-zinc-300 px-4 py-2 text-sm font-semibold hover:border-sky-600 hover:text-sky-600 dark:border-zinc-700"
@@ -42,6 +42,7 @@ export default async function ProfilePage() {
           سفارش‌های من
         </Link>
         <LogoutButton />
+        <LogoutButton allDevices />
       </div>
 
       {!user.isAdmin && <DeleteAccountSection />}
