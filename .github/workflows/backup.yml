@@ -49,8 +49,8 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -69,7 +69,7 @@ jobs:
             --output sk-supplement-backup.tar.gz.gpg backup.tar.gz
           rm -rf backups backup.tar.gz
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sk-supplement-backup-${{ github.run_number }}
           path: sk-supplement-backup.tar.gz.gpg
