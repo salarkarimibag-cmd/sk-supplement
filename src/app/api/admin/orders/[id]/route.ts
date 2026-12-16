@@ -1,6 +1,6 @@
 import { isValidObjectId } from "mongoose";
 import { after } from "next/server";
-import { connectToDatabase } from "@/lib/db";
+import { connectToDatabase, withTransaction } from "@/lib/db";
 import { OrderModel, type PaymentMethod } from "@/models/Order";
 import { requireAdminApi } from "@/lib/auth";
 import { adminSourcesFor } from "@/lib/orderStatus";
@@ -47,36 +47,41 @@ export async function PATCH(
   // move to `status`. Checking and writing in one query keeps two admins
   // clicking at once from both succeeding. The document *before* the update
   // is returned, so the side effects below can see which status it left and
-  // whether it held reserved stock.
-  const before = await OrderModel.findOneAndUpdate(
-    { _id: id, status: { $in: adminSourcesFor(status, paymentMethod) } },
-    update,
-    { returnDocument: "before" }
-  );
+  // whether it held reserved stock. The update and its side effects share a
+  // transaction: a failed side effect leaves the status as it was.
+  const before = await withTransaction(async (session) => {
+    const before = await OrderModel.findOneAndUpdate(
+      { _id: id, status: { $in: adminSourcesFor(status, paymentMethod) } },
+      update,
+      { returnDocument: "before", session }
+    );
+    if (!before) return null;
+
+    // The conditional update above succeeds only once per transition, so
+    // each of these runs only once.
+    if (status === "paid") {
+      // A confirmed card-to-card transfer is this order's moment of payment,
+      // the same as a verified ZarinPal callback.
+      await onOrderPaid(before, session);
+    } else if (status === "failed") {
+      // A rejected card transfer gives back the stock its order reserved.
+      await onOrderFailed(before, session);
+    } else if (status === "cancelled" && before.status === "paid") {
+      // Checked against the previous status, not just the target: only an
+      // order that was paid ever had its stock taken, so only that is undone.
+      await onOrderCancelled(before, session);
+    } else if (status === "returned") {
+      // Only reachable from shipped or delivered, both sold, so this undoes a sale.
+      await onOrderReturned(before, parsed.data.restock === true, session);
+    }
+    return before;
+  });
 
   if (!before) {
     return Response.json(
       { message: "این تغییر وضعیت برای این سفارش مجاز نیست." },
       { status: 409 }
     );
-  }
-
-  // The conditional update above succeeds only once per transition, so each
-  // of these runs only once.
-  if (status === "paid") {
-    // A confirmed card-to-card transfer is this order's moment of payment,
-    // the same as a verified ZarinPal callback.
-    await onOrderPaid(before);
-  } else if (status === "failed") {
-    // A rejected card transfer gives back the stock its order reserved.
-    await onOrderFailed(before);
-  } else if (status === "cancelled" && before.status === "paid") {
-    // Checked against the previous status, not just the target: only an
-    // order that was paid ever had its stock taken, so only that is undone.
-    await onOrderCancelled(before);
-  } else if (status === "returned") {
-    // Only reachable from shipped or delivered, both sold, so this undoes a sale.
-    await onOrderReturned(before, parsed.data.restock === true);
   }
 
   // Sent after the response, so the admin isn't kept waiting on the email

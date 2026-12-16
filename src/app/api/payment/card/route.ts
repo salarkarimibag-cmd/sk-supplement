@@ -5,7 +5,7 @@ import { sendAdminOrderEmail, sendOrderEmail } from "@/lib/orderNotifications";
 import { getSessionUser } from "@/lib/auth";
 import { buildOrderDraft, orderRequestSchema, reserveDraftStock } from "@/lib/orderDraft";
 import { releaseExpiredReservations } from "@/lib/orderLifecycle";
-import { releaseStock } from "@/lib/products";
+import { releaseUnsavedReservation } from "@/lib/products";
 import { cardTransferSchema, getShopCard } from "@/lib/cardPayment";
 import { getClientIp, getOrSetDeviceId, isRateLimited } from "@/lib/rateLimit";
 import { SALES_CLOSED_MESSAGE, SALES_OPEN } from "@/lib/sales";
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     // Nothing else knows about the reservation until the order is saved.
-    await releaseStock(built.draft.items);
+    await releaseUnsavedReservation(built.draft.items);
     throw error;
   }
 

@@ -1,3 +1,4 @@
+import type { ClientSession } from "mongoose";
 import { cache } from "react";
 import { connectToDatabase } from "@/lib/db";
 import { ProductModel, type Product } from "@/models/Product";
@@ -248,11 +249,13 @@ export async function searchProducts(query: string): Promise<CatalogProduct[]> {
  * product at the same moment can't overwrite each other's change the way a
  * read-then-write in JS could. A combo pack's line also moves the products
  * inside it (see expandStockLines), here and in reserveStock, the two places
- * every stock change goes through.
+ * every stock change goes through. With `session`, the change is part of that
+ * transaction (see withTransaction).
  */
 async function adjustStock(
   items: StockLine[],
-  perUnit: { stock: -1 | 0 | 1; salesCount: -1 | 0 | 1 }
+  perUnit: { stock: -1 | 0 | 1; salesCount: -1 | 0 | 1 },
+  session?: ClientSession
 ): Promise<void> {
   // bulkWrite rejects an empty list.
   if (items.length === 0) return;
@@ -268,7 +271,8 @@ async function adjustStock(
           },
         },
       },
-    }))
+    })),
+    { session }
   );
 }
 
@@ -303,13 +307,7 @@ export async function reserveStock(items: StockLine[]): Promise<string | null> {
     // nothing else can give these lines back. The line that threw isn't in
     // `reserved`: whether its update landed is unknown, and putting back
     // stock that was never taken would oversell.
-    try {
-      await releaseStock(reserved);
-    } catch (releaseError) {
-      // Logged with the lines, so the stock can be corrected by hand; the
-      // original error is the one the route reports.
-      console.error("Could not give back stock after a failed reservation:", reserved, releaseError);
-    }
+    await releaseUnsavedReservation(reserved);
     throw error;
   }
 
@@ -320,13 +318,27 @@ export async function reserveStock(items: StockLine[]): Promise<string | null> {
 }
 
 /** Gives back stock reserved by an order that was never paid. */
-export function releaseStock(items: StockLine[]): Promise<void> {
-  return adjustStock(items, { stock: 1, salesCount: 0 });
+export function releaseStock(items: StockLine[], session?: ClientSession): Promise<void> {
+  return adjustStock(items, { stock: 1, salesCount: 0 }, session);
+}
+
+/**
+ * Gives back a reservation whose order was never saved, on the way out of a
+ * request that already failed or is about to report its own error. Never
+ * throws: a failure is logged with the lines, so the stock can be corrected
+ * by hand, and the request's own error stays the one it reports.
+ */
+export async function releaseUnsavedReservation(items: StockLine[]): Promise<void> {
+  try {
+    await releaseStock(items);
+  } catch (releaseError) {
+    console.error("Could not give back stock after a failed reservation:", items, releaseError);
+  }
 }
 
 /** Counts a paid order's reserved quantities as sold; their stock was already taken. */
-export function recordSale(items: StockLine[]): Promise<void> {
-  return adjustStock(items, { stock: 0, salesCount: 1 });
+export function recordSale(items: StockLine[], session?: ClientSession): Promise<void> {
+  return adjustStock(items, { stock: 0, salesCount: 1 }, session);
 }
 
 /**
@@ -337,8 +349,8 @@ export function recordSale(items: StockLine[]): Promise<void> {
  * already paid, so the sale stands even if stock ran out meanwhile. Stock
  * then goes negative, which shows the admin which products were oversold.
  */
-export function decrementStock(items: StockLine[]): Promise<void> {
-  return adjustStock(items, { stock: -1, salesCount: 1 });
+export function decrementStock(items: StockLine[], session?: ClientSession): Promise<void> {
+  return adjustStock(items, { stock: -1, salesCount: 1 }, session);
 }
 
 /**
@@ -346,19 +358,20 @@ export function decrementStock(items: StockLine[]): Promise<void> {
  * were paid for than exist, because a late payment took stock that had
  * already been sold on (see onOrderPaid).
  */
-export async function findOversold(productIds: string[]): Promise<string[]> {
+export async function findOversold(productIds: string[], session?: ClientSession): Promise<string[]> {
   await connectToDatabase();
   const oversold = await ProductModel.find(
     { id: { $in: productIds }, stock: { $lt: 0 } },
-    { id: 1 }
+    { id: 1 },
+    { session }
   ).lean<{ id: string }[]>();
   if (oversold.length === 0) return [];
   return [...(await getProductNames(oversold.map((product) => product.id))).values()];
 }
 
 /** Puts a cancelled order's quantities back in stock and takes them off the sales count. */
-export function restoreStock(items: StockLine[]): Promise<void> {
-  return adjustStock(items, { stock: 1, salesCount: -1 });
+export function restoreStock(items: StockLine[], session?: ClientSession): Promise<void> {
+  return adjustStock(items, { stock: 1, salesCount: -1 }, session);
 }
 
 /**
@@ -366,6 +379,6 @@ export function restoreStock(items: StockLine[]): Promise<void> {
  * them back in stock: the units came back opened or damaged and can't be
  * sold again.
  */
-export function unrecordSale(items: StockLine[]): Promise<void> {
-  return adjustStock(items, { stock: 0, salesCount: -1 });
+export function unrecordSale(items: StockLine[], session?: ClientSession): Promise<void> {
+  return adjustStock(items, { stock: 0, salesCount: -1 }, session);
 }

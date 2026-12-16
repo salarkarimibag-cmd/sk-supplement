@@ -1,6 +1,6 @@
 import { after } from "next/server";
-import type { Types } from "mongoose";
-import { connectToDatabase } from "@/lib/db";
+import type { ClientSession, Types } from "mongoose";
+import { connectToDatabase, withTransaction } from "@/lib/db";
 import { PENDING_HOLD_MS } from "@/lib/discounts";
 import { OrderModel, type Order } from "@/models/Order";
 import { inquireZarinPalPayment, verifyZarinPalPayment } from "@/lib/zarinpal";
@@ -14,19 +14,25 @@ type StoredOrder = Order & { _id: Types.ObjectId };
 // only leave the pending state once, even if the callback page and the
 // admin's reconcile run on it at the same time. It returns the order as it
 // was just before, or null if another request got there first; only the
-// winner runs the side effects.
-function settle(authority: string, update: { status: "paid" | "failed"; paymentRefId?: number }) {
+// winner runs the side effects, in the same transaction (see orderLifecycle).
+function settle(
+  authority: string,
+  update: { status: "paid" | "failed"; paymentRefId?: number },
+  session: ClientSession
+) {
   return OrderModel.findOneAndUpdate(
     { paymentAuthority: authority, status: "pending" },
     { ...update, stockReserved: holdsStock(update.status) },
-    { returnDocument: "before" }
+    { returnDocument: "before", session }
   ).lean<StoredOrder>();
 }
 
 /** Marks a pending ZarinPal order failed and gives back the stock it held. */
 export async function markZarinPalOrderFailed(authority: string): Promise<void> {
-  const before = await settle(authority, { status: "failed" });
-  if (before) await onOrderFailed(before);
+  await withTransaction(async (session) => {
+    const before = await settle(authority, { status: "failed" }, session);
+    if (before) await onOrderFailed(before, session);
+  });
 }
 
 /**
@@ -35,15 +41,20 @@ export async function markZarinPalOrderFailed(authority: string): Promise<void> 
  * Returns the names of any products the payment left short (see onOrderPaid).
  */
 export async function markZarinPalOrderPaid(authority: string, refId: number): Promise<string[]> {
-  const before = await settle(authority, { status: "paid", paymentRefId: refId });
-  // Only the request that actually moved the order to "paid" records stock
-  // and discount usage, so a refresh or a second concurrent request can't
-  // count it twice.
-  if (!before) return [];
-  // `before` is from just before the update, so its stockReserved is
-  // current (an expired hold may have been released since the order was
-  // first read); the new ref id is added here.
-  const oversold = await onOrderPaid(before);
+  const settled = await withTransaction(async (session) => {
+    const before = await settle(authority, { status: "paid", paymentRefId: refId }, session);
+    // Only the request that actually moved the order to "paid" records stock
+    // and discount usage, so a refresh or a second concurrent request can't
+    // count it twice.
+    if (!before) return null;
+    // `before` is from just before the update, so its stockReserved is
+    // current (an expired hold may have been released since the order was
+    // first read).
+    return { before, oversold: await onOrderPaid(before, session) };
+  });
+  if (!settled) return [];
+  // Emails only once the transaction is saved; the new ref id is added here.
+  const { before, oversold } = settled;
   const paidOrder = { ...before, paymentRefId: refId };
   after(() => sendOrderEmail(paidOrder, "paid"));
   after(() => sendAdminOrderEmail(paidOrder, "paid", oversold));
