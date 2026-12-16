@@ -9,6 +9,17 @@ export const LOW_STOCK_THRESHOLD = 5;
  */
 export const MAX_PER_ORDER = 10;
 
+/**
+ * A product's stock as the shop's pages and APIs hand it to the browser:
+ * exact up to MAX_PER_ORDER, and MAX_PER_ORDER + 1 for anything above. The
+ * shop only needs to know whether a product is sold out, low (at or below
+ * LOW_STOCK_THRESHOLD) or above what one order may have; the exact count is
+ * business data, shown only in admin. Below zero (oversold) becomes 0.
+ */
+export function shopperStock(stock: number): number {
+  return Math.max(0, Math.min(stock, MAX_PER_ORDER + 1));
+}
+
 /** A cart or order line, as far as stock is concerned. */
 export interface StockLine {
   productId: string;

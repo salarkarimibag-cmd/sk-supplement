@@ -3,6 +3,7 @@ import Link from "next/link";
 import AddToCartButton from "@/components/product/AddToCartButton";
 import Price from "@/components/ui/Price";
 import StarRating from "@/components/ui/StarRating";
+import { shopperStock } from "@/lib/stock";
 
 export interface ProductCardProps {
   id: string;
@@ -77,7 +78,7 @@ export default function ProductCard({
           انتخاب گزینه‌ها
         </Link>
       ) : (
-        <AddToCartButton id={id} name={name} price={price} imageUrl={imageUrl} stock={stock} />
+        <AddToCartButton id={id} name={name} price={price} imageUrl={imageUrl} stock={shopperStock(stock)} />
       )}
     </div>
   );
