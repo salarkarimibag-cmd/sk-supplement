@@ -2,6 +2,8 @@ import { z } from "zod";
 import { ProductModel, type Product } from "@/models/Product";
 import { acceptedTermsSchema, contactSchema, shippingAddressSchema } from "@/lib/checkoutFields";
 import { checkDiscountForVisitor, type Visitor } from "@/lib/discountLookup";
+import { DISCOUNT_CODE_MAX_LENGTH } from "@/lib/discounts";
+import { PRODUCT_ID_MAX_LENGTH } from "@/lib/productInput";
 import { discountableSubtotal, priceCart, type PricedLine } from "@/lib/pricing";
 import { reserveStock, withPackStock } from "@/lib/products";
 import { shippingFee } from "@/lib/shipping";
@@ -18,13 +20,15 @@ export const orderRequestSchema = z.object({
   items: z
     .array(
       z.object({
-        productId: z.string().min(1),
+        // Capped at the longest id or code that can exist, so an oversized
+        // value is turned away here instead of being carried into a query.
+        productId: z.string().min(1).max(PRODUCT_ID_MAX_LENGTH),
         quantity: z.number().int().positive(),
       })
     )
     .min(1)
     .max(50),
-  discountCode: z.string().trim().optional(),
+  discountCode: z.string().trim().max(DISCOUNT_CODE_MAX_LENGTH).optional(),
 });
 
 export type OrderRequest = z.infer<typeof orderRequestSchema>;

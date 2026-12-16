@@ -2,13 +2,14 @@ import { z } from "zod";
 import { connectToDatabase } from "@/lib/db";
 import type { CartCatalogEntry } from "@/lib/cartSync";
 import { releaseExpiredReservations } from "@/lib/orderLifecycle";
+import { PRODUCT_ID_MAX_LENGTH } from "@/lib/productInput";
 import { withPackStock } from "@/lib/products";
 import { ProductModel, type Product } from "@/models/Product";
 
 // z.string() items, so a JSON object such as {"$ne": null} is rejected here
 // instead of reaching the query as an operator. Same 50-line limit as an order.
 const cartPricesSchema = z.object({
-  productIds: z.array(z.string().min(1)).min(1).max(50),
+  productIds: z.array(z.string().min(1).max(PRODUCT_ID_MAX_LENGTH)).min(1).max(50),
 });
 
 // The current name, price, photo and stock of the products in a cart, so
