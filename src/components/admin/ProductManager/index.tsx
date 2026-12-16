@@ -4,7 +4,9 @@ import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
+import FormField from "@/components/ui/FormField";
 import { formatNutritionFacts, type NutritionFact } from "@/lib/productDetails";
 import { productFormSchema } from "@/lib/productInput";
 
@@ -89,16 +91,21 @@ export default function ProductManager({
     defaultValues: emptyForm(defaultCategorySlug),
   });
 
+  /** A field's id, shared by its input, its label and its error message. */
+  function idFor(name: keyof FormState) {
+    return `${formId}-${name}`;
+  }
+
   // A field's id, its react-hook-form binding, and (while it has an error)
   // aria-invalid plus a link to the message under it.
   function fieldProps(name: keyof FormState) {
-    const fieldId = `${formId}-${name}`;
+    const fieldId = idFor(name);
     return { id: fieldId, ...register(name), ...fieldErrorProps(fieldId, errors[name]?.message) };
   }
 
-  /** The message under a field. */
-  function errorFor(name: keyof FormState) {
-    return <FieldError fieldId={`${formId}-${name}`} error={errors[name]?.message} />;
+  /** What FormField needs for a field: the input's id, its label and its error. */
+  function fieldFrame(name: keyof FormState, label: string) {
+    return { id: idFor(name), label, error: errors[name]?.message };
   }
 
   function startEdit(item: ProductItem) {
@@ -207,32 +214,30 @@ export default function ProductManager({
         noValidate
         className="grid grid-cols-2 gap-3 rounded border border-zinc-200 p-4 dark:border-zinc-800 sm:grid-cols-4"
       >
-        <div>
+        <FormField {...fieldFrame("id", "شناسه")}>
           <input
             type="text"
-            placeholder="شناسه (مثلاً p5)"
+            placeholder="مثلاً p5"
             // Read-only, not disabled, while editing: the id can't change,
             // and a disabled field would be left out of the form's values.
             readOnly={!!editingId}
             {...fieldProps("id")}
             className={`${inputClass} read-only:cursor-not-allowed read-only:opacity-60`}
           />
-          {errorFor("id")}
-        </div>
-        <div>
-          <input type="text" placeholder="نام محصول" {...fieldProps("name")} className={inputClass} />
-          {errorFor("name")}
-        </div>
-        <div>
+        </FormField>
+        <FormField {...fieldFrame("name", "نام محصول")}>
+          <input type="text" {...fieldProps("name")} className={inputClass} />
+        </FormField>
+        <FormField {...fieldFrame("slug", "اسلاگ")}>
           <input
             type="text"
-            placeholder="اسلاگ (whey-protein-isolate)"
+            dir="ltr"
+            placeholder="whey-protein-isolate"
             {...fieldProps("slug")}
-            className={inputClass}
+            className={`text-end placeholder:text-end ${inputClass}`}
           />
-          {errorFor("slug")}
-        </div>
-        <div>
+        </FormField>
+        <FormField {...fieldFrame("categorySlug", "دسته‌بندی")}>
           <select {...fieldProps("categorySlug")} className={inputClass}>
             {categoryOptions.map((category) => (
               <option key={category.slug} value={category.slug}>
@@ -240,151 +245,104 @@ export default function ProductManager({
               </option>
             ))}
           </select>
-          {errorFor("categorySlug")}
-        </div>
+        </FormField>
 
-        <div>
-          <input
-            type="text"
-            inputMode="numeric"
-            placeholder="قیمت (تومان)"
-            {...fieldProps("price")}
-            className={inputClass}
-          />
-          {errorFor("price")}
-        </div>
-        <div>
-          <input
-            type="text"
-            inputMode="numeric"
-            placeholder="موجودی"
-            {...fieldProps("stock")}
-            className={inputClass}
-          />
-          {errorFor("stock")}
-        </div>
-        <div>
-          <input
-            type="text"
-            placeholder="طعم (اختیاری)"
-            {...fieldProps("flavor")}
-            className={inputClass}
-          />
-          {errorFor("flavor")}
-        </div>
-        <div>
-          <input
-            type="text"
-            placeholder="سایز (اختیاری)"
-            {...fieldProps("size")}
-            className={inputClass}
-          />
-          {errorFor("size")}
-        </div>
+        <FormField {...fieldFrame("price", "قیمت (تومان)")}>
+          <input type="text" inputMode="numeric" {...fieldProps("price")} className={inputClass} />
+        </FormField>
+        <FormField {...fieldFrame("stock", "موجودی")}>
+          <input type="text" inputMode="numeric" {...fieldProps("stock")} className={inputClass} />
+        </FormField>
+        <FormField {...fieldFrame("flavor", "طعم (اختیاری)")}>
+          <input type="text" {...fieldProps("flavor")} className={inputClass} />
+        </FormField>
+        <FormField {...fieldFrame("size", "سایز (اختیاری)")}>
+          <input type="text" {...fieldProps("size")} className={inputClass} />
+        </FormField>
 
-        <div className="col-span-2 sm:col-span-1">
-          <input
-            type="text"
-            placeholder="برند (اختیاری)"
-            {...fieldProps("brand")}
-            className={inputClass}
-          />
-          {errorFor("brand")}
-        </div>
-        <div className="col-span-2 sm:col-span-3">
-          <input
-            type="text"
-            placeholder="مسیر تصویر (/images/product.webp)"
-            {...fieldProps("imageUrl")}
-            className={inputClass}
-          />
-          {errorFor("imageUrl")}
-        </div>
-        <div className="col-span-2 sm:col-span-4">
+        <FormField {...fieldFrame("brand", "برند (اختیاری)")} className="col-span-2 sm:col-span-1">
+          <input type="text" {...fieldProps("brand")} className={inputClass} />
+        </FormField>
+        <FormField {...fieldFrame("imageUrl", "مسیر تصویر")} className="col-span-2 sm:col-span-3">
           <input
             type="text"
             dir="ltr"
-            placeholder="گروه طعم/سایز (اختیاری، مثلاً whey-isolate)"
+            placeholder="/images/product.webp"
+            {...fieldProps("imageUrl")}
+            className={`text-end placeholder:text-end ${inputClass}`}
+          />
+        </FormField>
+        <FormField
+          {...fieldFrame("groupSlug", "گروه طعم/سایز (اختیاری)")}
+          className="col-span-2 sm:col-span-4"
+        >
+          <input
+            type="text"
+            dir="ltr"
+            placeholder="whey-isolate"
             title="محصولاتی که گروه یکسان دارند، طعم‌ها و سایزهای یک محصول حساب می‌شوند."
             {...fieldProps("groupSlug")}
             className={`text-end placeholder:text-end ${inputClass}`}
           />
-          {errorFor("groupSlug")}
-        </div>
-        <div className="col-span-2 sm:col-span-4">
+        </FormField>
+        <FormField
+          {...fieldFrame("packProductIds", "محتویات پک ترکیبی (اختیاری، شناسه‌ی محصولات)")}
+          className="col-span-2 sm:col-span-4"
+        >
           <input
             type="text"
             dir="ltr"
-            placeholder="محتویات پک ترکیبی (اختیاری، شناسه‌ی محصولات، مثلاً on1, on2)"
+            placeholder="on1, on2"
             title="فقط برای پک‌ها: محصولات داخل پک، با ویرگول جدا شده. فروش پک از موجودی این محصولات کم می‌کند و با تمام شدن هر کدام پک ناموجود می‌شود. موجودی خود پک فقط سقف تعداد فروش آن است."
             {...fieldProps("packProductIds")}
             className={`text-end placeholder:text-end ${inputClass}`}
           />
-          {errorFor("packProductIds")}
-        </div>
+        </FormField>
 
-        <div className="col-span-2 sm:col-span-4">
-          <textarea
-            placeholder="توضیحات"
-            rows={4}
-            {...fieldProps("description")}
-            className={inputClass}
-          />
-          {errorFor("description")}
-        </div>
+        <FormField {...fieldFrame("description", "توضیحات")} className="col-span-2 sm:col-span-4">
+          <textarea rows={4} {...fieldProps("description")} className={inputClass} />
+        </FormField>
 
         <fieldset className="col-span-2 grid grid-cols-1 gap-3 sm:col-span-4 sm:grid-cols-2">
           <legend className="mb-1 text-sm font-semibold text-zinc-500">
             ارزش غذایی و روش مصرف (اختیاری)
           </legend>
-          <div className="sm:col-span-2">
+          <FormField {...fieldFrame("servingSize", "هر وعده")} className="sm:col-span-2">
             <input
               type="text"
-              placeholder="هر وعده (مثلاً ۱ اسکوپ، ۳۳ گرم)"
+              placeholder="مثلاً ۱ اسکوپ، ۳۳ گرم"
               {...fieldProps("servingSize")}
               className={inputClass}
             />
-            {errorFor("servingSize")}
-          </div>
-          <div>
+          </FormField>
+          <FormField {...fieldFrame("nutritionFacts", "ارزش غذایی (هر خط یک مورد)")}>
             <textarea
-              placeholder={"ارزش غذایی، هر خط یک مورد:\nپروتئین: ۲۵ گرم\nکالری: ۱۲۰"}
+              placeholder={"پروتئین: ۲۵ گرم\nکالری: ۱۲۰"}
               rows={6}
               dir="rtl"
               {...fieldProps("nutritionFacts")}
               className={inputClass}
             />
-            {errorFor("nutritionFacts")}
-          </div>
+          </FormField>
           <div className="grid gap-3">
-            <div>
-              <textarea
-                placeholder="روش مصرف"
-                rows={3}
-                {...fieldProps("usage")}
-                className={inputClass}
-              />
-              {errorFor("usage")}
-            </div>
-            <div>
-              <textarea
-                placeholder="هشدارها"
-                rows={3}
-                {...fieldProps("warnings")}
-                className={inputClass}
-              />
-              {errorFor("warnings")}
-            </div>
+            <FormField {...fieldFrame("usage", "روش مصرف")}>
+              <textarea rows={3} {...fieldProps("usage")} className={inputClass} />
+            </FormField>
+            <FormField {...fieldFrame("warnings", "هشدارها")}>
+              <textarea rows={3} {...fieldProps("warnings")} className={inputClass} />
+            </FormField>
           </div>
-          <div className="sm:col-span-2">
+          <FormField
+            {...fieldFrame("manufacturerClaims", "ادعاهای سازنده روی بسته (هر خط یک مورد)")}
+            className="sm:col-span-2"
+          >
             <textarea
-              placeholder={"ادعاهای سازنده روی بسته، هر خط یک مورد:\nافزایش قدرت و حجم عضلات"}
+              placeholder="افزایش قدرت و حجم عضلات"
               rows={3}
               {...fieldProps("manufacturerClaims")}
               className={inputClass}
             />
-            {errorFor("manufacturerClaims")}
-          </div>
+          </FormField>
         </fieldset>
 
         <div className="col-span-2 flex gap-2 sm:col-span-4 sm:justify-end">
@@ -406,10 +364,11 @@ export default function ProductManager({
           </button>
         </div>
 
+        {/* Only while there is an error: an empty grid cell would still add a gap. */}
         {error && (
-          <p role="alert" className="col-span-2 text-sm text-red-600 sm:col-span-4 dark:text-red-400">
-            {error}
-          </p>
+          <div className="col-span-2 sm:col-span-4">
+            <FormError message={error} />
+          </div>
         )}
       </form>
 
