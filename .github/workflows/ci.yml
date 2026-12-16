@@ -17,4 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # next typegen first: route types such as PageProps are generated, so
+      # tsc alone would report them as missing.
+      - run: npm run typecheck
       - run: npm test
