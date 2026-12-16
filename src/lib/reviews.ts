@@ -1,9 +1,13 @@
+import { z } from "zod";
 import { connectToDatabase } from "@/lib/db";
 import { SOLD_ORDER_STATUSES } from "@/lib/orderStatus";
 import { toRatingSummary } from "@/lib/ratingSummary";
 import { OrderModel } from "@/models/Order";
 import { ProductModel } from "@/models/Product";
 import { ReviewModel } from "@/models/Review";
+
+/** What the admin sends to approve a review or take its approval back. */
+export const reviewApprovalSchema = z.object({ approved: z.boolean() });
 
 export interface PublicReview {
   name: string;

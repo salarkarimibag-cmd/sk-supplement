@@ -2,12 +2,8 @@ import { isValidObjectId } from "mongoose";
 import { connectToDatabase } from "@/lib/db";
 import { ReviewModel } from "@/models/Review";
 import { requireAdminApi } from "@/lib/auth";
-import { refreshProductRating } from "@/lib/reviews";
+import { refreshProductRating, reviewApprovalSchema } from "@/lib/reviews";
 import { revalidateHome, revalidateProduct } from "@/lib/revalidate";
-
-interface UpdateReviewBody {
-  approved?: boolean;
-}
 
 export async function PATCH(
   request: Request,
@@ -17,12 +13,12 @@ export async function PATCH(
   if (admin instanceof Response) return admin;
 
   const { id } = await params;
-  const body: UpdateReviewBody = (await request.json().catch(() => null)) ?? {};
+  const parsed = reviewApprovalSchema.safeParse(await request.json().catch(() => null));
 
   if (!isValidObjectId(id)) {
     return Response.json({ message: "نظر پیدا نشد." }, { status: 404 });
   }
-  if (typeof body.approved !== "boolean") {
+  if (!parsed.success) {
     return Response.json({ message: "وضعیت تایید نامعتبر است." }, { status: 400 });
   }
 
@@ -30,7 +26,7 @@ export async function PATCH(
 
   const review = await ReviewModel.findByIdAndUpdate(
     id,
-    { approved: body.approved },
+    { approved: parsed.data.approved },
     { returnDocument: "after" }
   );
 
