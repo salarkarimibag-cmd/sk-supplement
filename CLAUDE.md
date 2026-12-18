@@ -56,7 +56,7 @@ SK Supplement — a Persian (RTL, `lang="fa"`) online supplement store. Next.js 
 
 - `src/app/` — pages and route handlers (`api/`). `admin/` pages are gated by `requireAdmin()` (404 for non-admins) and `api/admin/` routes by `requireAdminApi()` (401 not logged in, 403 not admin), both in `src/lib/auth.ts` (JWT session cookie via `jose`). Sessions last 30 days (7 for admins) and are revoked by a password reset or "sign out of every device" (`src/lib/sessionRules.ts`).
 - `src/models/` — Mongoose schemas (Product, Order, DiscountCode, User, …). `src/lib/db.ts` caches the connection; `MONGODB_DB` selects the database (`sk-supplement-dev` for local and Preview, default `sk-supplement` in Production).
-- `src/lib/` — server logic and pure helpers. Keep pure logic (pricing, discounts, order status rules, validation schemas) in DB-free modules so it stays unit-testable.
+- `src/lib/` — server logic and pure helpers. Keep pure logic (pricing, discounts, order status rules, validation schemas) in DB-free modules so it stays unit-testable. A module that holds secrets or server-only work (`auth.ts`, `email.ts`, `zarinpal.ts`) starts with `import "server-only"`, so a client component importing it fails the build (Vitest stubs it: `src/test/serverOnly.ts`). Not `db.ts`, which the `scripts/` run outside Next.
 
 Checkout and money rules (keep these intact):
 

@@ -1,8 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
+    // See src/test/serverOnly.ts.
+    alias: { "server-only": fileURLToPath(new URL("./src/test/serverOnly.ts", import.meta.url)) },
   },
   test: {
     environment: "node",

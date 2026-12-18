@@ -1,3 +1,5 @@
+import "server-only";
+
 // ZarinPal Payment Gateway (REST API v4). Docs: https://www.zarinpal.com/docs/paymentGateway/
 const MERCHANT_ID = process.env.ZARINPAL_MERCHANT_ID ?? "";
 const IS_SANDBOX = process.env.ZARINPAL_SANDBOX !== "false";

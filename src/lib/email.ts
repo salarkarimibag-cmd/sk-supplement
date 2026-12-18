@@ -1,3 +1,5 @@
+import "server-only";
+
 // Resend normally answers within a second. Without a limit, a request that
 // hangs would keep the work in after() (and the serverless function running
 // it) waiting until the platform kills it, and nothing would be logged.
