@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { refreshSessionUser } from "@/hooks/useSessionUser";
 
 /**
  * Signs out of this browser, or with `allDevices` of every browser the user
@@ -18,6 +19,8 @@ export default function LogoutButton({ allDevices = false }: { allDevices?: bool
       return;
     }
     await fetch(allDevices ? "/api/auth/logout-all" : "/api/auth/logout", { method: "POST" });
+    // The header shows who is logged in; it asks again now.
+    void refreshSessionUser();
     router.push("/account/login");
     router.refresh();
   }

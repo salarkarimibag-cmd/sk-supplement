@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { useRouter } from "next/navigation";
+import { refreshSessionUser } from "@/hooks/useSessionUser";
 import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
 import PasswordInput from "@/components/ui/PasswordInput";
@@ -38,6 +39,8 @@ export default function DeleteAccountSection() {
         return;
       }
 
+      // The header shows who is logged in; it asks again now.
+      void refreshSessionUser();
       router.push("/");
       router.refresh();
     } catch {

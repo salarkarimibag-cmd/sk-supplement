@@ -1,5 +1,31 @@
+import { z } from "zod";
 import type { CartItem } from "@/context/CartContext";
 import { capQuantity } from "@/lib/stock";
+
+// One saved cart line. localStorage is whatever an older version of the
+// site, another script or a hand edit left there, so it is checked before
+// prices are added up: a line missing its price would make the total NaN.
+const savedCartLineSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  price: z.number().nonnegative(),
+  imageUrl: z.string(),
+  quantity: z.number().int().positive(),
+  stock: z.number().int().optional(),
+});
+
+/**
+ * The usable lines of a cart read back from localStorage: anything that
+ * isn't a list gives an empty cart, and a line that doesn't look like a cart
+ * line is dropped (the rest are kept). Checkout reprices whatever remains.
+ */
+export function parseSavedCart(value: unknown): CartItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((line) => {
+    const parsed = savedCartLineSchema.safeParse(line);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
 
 /** A product as the catalog has it now: what a cart line shows and charges. */
 export interface CartCatalogEntry {

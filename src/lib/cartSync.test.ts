@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { syncCartItems } from "./cartSync";
+import { parseSavedCart, syncCartItems } from "./cartSync";
 
 const whey = { id: "whey", name: "Whey", price: 100_000, imageUrl: "/whey.webp", stock: 10 };
 const creatine = {
@@ -71,5 +71,36 @@ describe("syncCartItems", () => {
       pricesChanged: false,
       quantitiesChanged: false,
     });
+  });
+});
+
+describe("parseSavedCart", () => {
+  const line = { id: "whey", name: "Whey", price: 100_000, imageUrl: "/whey.webp", quantity: 2 };
+
+  it("keeps well-formed lines, with or without a saved stock", () => {
+    const withStock = { ...line, id: "creatine", stock: 5 };
+    expect(parseSavedCart([line, withStock])).toEqual([line, withStock]);
+  });
+
+  it("drops lines that would break the totals, and keeps the rest", () => {
+    const broken = [
+      { ...line, price: "100000" },
+      { ...line, price: undefined },
+      { ...line, quantity: 0 },
+      { ...line, quantity: 1.5 },
+      { ...line, id: "" },
+      null,
+      "whey",
+    ];
+    expect(parseSavedCart([...broken, line])).toEqual([line]);
+  });
+
+  it("gives an empty cart for anything that isn't a list", () => {
+    expect(parseSavedCart({ items: [line] })).toEqual([]);
+    expect(parseSavedCart(null)).toEqual([]);
+  });
+
+  it("leaves out fields a cart line doesn't have", () => {
+    expect(parseSavedCart([{ ...line, extra: "x" }])).toEqual([line]);
   });
 });
