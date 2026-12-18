@@ -4,7 +4,7 @@ import PaymentResult from "@/components/checkout/PaymentResult";
 import { connectToDatabase } from "@/lib/db";
 import { OrderModel, type Order } from "@/models/Order";
 import { PAID_ORDER_STATUSES } from "@/lib/orderStatus";
-import { verifyZarinPalPayment } from "@/lib/zarinpal";
+import { inquireZarinPalPayment, verifyZarinPalPayment } from "@/lib/zarinpal";
 import { markZarinPalOrderFailed, markZarinPalOrderPaid } from "@/lib/zarinpalOrders";
 
 export const metadata: Metadata = {
@@ -49,11 +49,29 @@ export default async function CheckoutCallbackPage(
     );
   }
 
-  // ZarinPal sends Status=OK only when the user completed payment; anything
-  // else (NOK, or a missing value) means it was cancelled.
+  // ZarinPal sends Status=OK when the buyer completed payment. Anything else
+  // (NOK, or a missing value) usually means they cancelled, but the query
+  // string is not proof: the buyer can edit it, and a bank can charge and
+  // still send NOK. So ZarinPal itself is asked before the order is failed.
   if (status !== "OK") {
-    await markZarinPalOrderFailed(authority);
-    return <PaymentResult success={false} message="پرداخت لغو شد." />;
+    const inquiry = await inquireZarinPalPayment(authority);
+    if (inquiry === "failed") {
+      await markZarinPalOrderFailed(authority);
+      return <PaymentResult success={false} message="پرداخت لغو شد." />;
+    }
+    if (inquiry !== "paid") {
+      // Not paid yet ("in_bank", usually a cancel) or ZarinPal couldn't be
+      // asked: the order stays pending. Its stock hold lapses after
+      // PENDING_HOLD_MS, and the daily reconcile settles it either way.
+      return (
+        <PaymentResult
+          success={false}
+          message="پرداخت انجام نشد. اگر مبلغی از حساب شما کسر شده، سفارش به‌طور خودکار بررسی و ثبت می‌شود."
+        />
+      );
+    }
+    // "paid": the money has left the buyer's account, whatever the URL said.
+    // Verified below, exactly as if Status had been OK.
   }
 
   const result = await verifyZarinPalPayment({ amountToman: order.totalPrice, authority });
