@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { useRouter } from "next/navigation";
+import { refreshSessionUser } from "@/hooks/useSessionUser";
 import { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
 import FormField from "@/components/ui/FormField";
@@ -49,6 +50,8 @@ export default function ResetPasswordForm({ token }: { token: string }) {
         return;
       }
 
+      // The header shows who is logged in; it asks again now.
+      void refreshSessionUser();
       router.push("/account/profile");
       router.refresh();
     } catch {

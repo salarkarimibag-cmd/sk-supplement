@@ -8,7 +8,12 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { syncCartItems, type CartCatalogEntry, type CartSyncResult } from "@/lib/cartSync";
+import {
+  parseSavedCart,
+  syncCartItems,
+  type CartCatalogEntry,
+  type CartSyncResult,
+} from "@/lib/cartSync";
 import { capQuantity } from "@/lib/stock";
 
 export interface CartItem {
@@ -34,8 +39,7 @@ let listeners: (() => void)[] = [];
 function readCart(): CartItem[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return parseSavedCart(raw ? JSON.parse(raw) : []);
   } catch {
     return [];
   }
@@ -103,6 +107,50 @@ function syncWithCatalog(
   return { pricesChanged, quantitiesChanged };
 }
 
+// The cart actions read and write the module-level store, not React state,
+// so they live out here: the same functions on every render, which keeps
+// the context value below stable.
+
+// Adding a product that's already in the cart also refreshes its saved
+// details (price, stock) from the page it was added on, then adds one
+// unit, up to the stock and MAX_PER_ORDER (see capQuantity).
+function addItem(item: Omit<CartItem, "quantity">) {
+  // Sold out: capping to the stock would leave a line with quantity 0.
+  if (item.stock !== undefined && item.stock < 1) return;
+  const current = getSnapshot();
+  const existing = current.find((cartItem) => cartItem.id === item.id);
+  const next = existing
+    ? current.map((cartItem) =>
+        cartItem.id === item.id
+          ? { ...cartItem, ...item, quantity: capQuantity(cartItem.quantity + 1, item.stock) }
+          : cartItem
+      )
+    : [...current, { ...item, quantity: capQuantity(1, item.stock) }];
+  writeCart(next);
+}
+
+function removeItem(id: string) {
+  writeCart(getSnapshot().filter((cartItem) => cartItem.id !== id));
+}
+
+function setQuantity(id: string, quantity: number) {
+  if (quantity < 1) {
+    removeItem(id);
+    return;
+  }
+  writeCart(
+    getSnapshot().map((cartItem) =>
+      cartItem.id === id
+        ? { ...cartItem, quantity: capQuantity(quantity, cartItem.stock) }
+        : cartItem
+    )
+  );
+}
+
+function clearCart() {
+  writeCart([]);
+}
+
 interface CartContextValue {
   items: CartItem[];
   isOpen: boolean;
@@ -123,46 +171,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const items = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [isOpen, setIsOpen] = useState(false);
 
-  // Adding a product that's already in the cart also refreshes its saved
-  // details (price, stock) from the page it was added on, then adds one
-  // unit, up to the stock and MAX_PER_ORDER (see capQuantity).
-  function addItem(item: Omit<CartItem, "quantity">) {
-    // Sold out: capping to the stock would leave a line with quantity 0.
-    if (item.stock !== undefined && item.stock < 1) return;
-    const current = getSnapshot();
-    const existing = current.find((cartItem) => cartItem.id === item.id);
-    const next = existing
-      ? current.map((cartItem) =>
-          cartItem.id === item.id
-            ? { ...cartItem, ...item, quantity: capQuantity(cartItem.quantity + 1, item.stock) }
-            : cartItem
-        )
-      : [...current, { ...item, quantity: capQuantity(1, item.stock) }];
-    writeCart(next);
-  }
-
-  function removeItem(id: string) {
-    writeCart(getSnapshot().filter((cartItem) => cartItem.id !== id));
-  }
-
-  function setQuantity(id: string, quantity: number) {
-    if (quantity < 1) {
-      removeItem(id);
-      return;
-    }
-    writeCart(
-      getSnapshot().map((cartItem) =>
-        cartItem.id === id
-          ? { ...cartItem, quantity: capQuantity(quantity, cartItem.stock) }
-          : cartItem
-      )
-    );
-  }
-
-  function clearCart() {
-    writeCart([]);
-  }
-
   const totalCount = useMemo(
     () => items.reduce((sum, item) => sum + item.quantity, 0),
     [items]
@@ -172,22 +180,28 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [items]
   );
 
+  // A new value object would re-render every useCart() consumer on each
+  // render of this provider; memoized, they re-render only when the cart
+  // or the drawer actually changes.
+  const value = useMemo<CartContextValue>(
+    () => ({
+      items,
+      isOpen,
+      openCart: () => setIsOpen(true),
+      closeCart: () => setIsOpen(false),
+      addItem,
+      removeItem,
+      setQuantity,
+      clearCart,
+      syncWithCatalog,
+      totalCount,
+      totalPrice,
+    }),
+    [items, isOpen, totalCount, totalPrice]
+  );
+
   return (
-    <CartContext.Provider
-      value={{
-        items,
-        isOpen,
-        openCart: () => setIsOpen(true),
-        closeCart: () => setIsOpen(false),
-        addItem,
-        removeItem,
-        setQuantity,
-        clearCart,
-        syncWithCatalog,
-        totalCount,
-        totalPrice,
-      }}
-    >
+    <CartContext.Provider value={value}>
       {children}
     </CartContext.Provider>
   );
