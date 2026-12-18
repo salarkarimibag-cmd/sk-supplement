@@ -113,7 +113,6 @@ const OrderSchema = new Schema(
       required: function (this: { paymentMethod?: PaymentMethod }) {
         return this.paymentMethod !== "card";
       },
-      index: true,
     },
     // ZarinPal's ref_id, set only after a successful verification.
     paymentRefId: { type: Number, required: false },
@@ -166,6 +165,16 @@ OrderSchema.index(
 // (previousOrdersFilter): one index per side of its $or.
 OrderSchema.index({ "contact.email": 1 });
 OrderSchema.index({ "contact.mobile": 1 });
+// The callback and reconcile look an order up by its ZarinPal authority,
+// so two orders must never share one. Sparse: card-to-card orders have no
+// authority at all. Named, because databases from before this rule already
+// have a plain index called paymentAuthority_1, which Mongoose can't turn
+// into a unique one (it would skip the build); that old one is redundant
+// and can be dropped.
+OrderSchema.index(
+  { paymentAuthority: 1 },
+  { name: "paymentAuthority_unique", unique: true, sparse: true }
+);
 addRateLimitIndexes(OrderSchema);
 
 // Avoids Mongoose's "Cannot overwrite model" error when this module is

@@ -193,3 +193,17 @@ describe("releaseExpiredReservations", () => {
     expect(await getProduct()).toEqual({ stock: STOCK, salesCount: 0 });
   });
 });
+
+describe("the paymentAuthority index", () => {
+  it("refuses a second order with the same ZarinPal authority", async () => {
+    await createPendingOrder("A1");
+    await expect(createPendingOrder("A1")).rejects.toMatchObject({ code: 11000 });
+  });
+
+  it("allows any number of card orders, which have no authority", async () => {
+    const card = { paymentMethod: "card", paymentAuthority: undefined };
+    await createPendingOrder("", card);
+    await createPendingOrder("", card);
+    expect(await OrderModel.countDocuments({ paymentMethod: "card" })).toBe(2);
+  });
+});

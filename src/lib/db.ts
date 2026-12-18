@@ -15,6 +15,8 @@ declare global {
 const cached: MongooseCache = global._mongoose ?? { conn: null, promise: null };
 global._mongoose = cached;
 
+const DB_SERVER_SELECTION_TIMEOUT_MS = 5_000;
+
 export async function connectToDatabase(): Promise<typeof mongoose> {
   if (cached.conn) return cached.conn;
 
@@ -26,7 +28,14 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
     // Production keeps the default; local dev and Vercel Preview set
     // MONGODB_DB=sk-supplement-dev so testing never touches real data.
     const dbName = process.env.MONGODB_DB ?? "sk-supplement";
-    cached.promise = mongoose.connect(MONGODB_URI, { dbName });
+    cached.promise = mongoose.connect(MONGODB_URI, {
+      dbName,
+      // How long a query waits for a reachable server before failing. The
+      // driver's default is 30 s, so during an outage every request (and
+      // /api/health) would hang that long; Atlas normally answers in well
+      // under a second.
+      serverSelectionTimeoutMS: DB_SERVER_SELECTION_TIMEOUT_MS,
+    });
   }
 
   try {
