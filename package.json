@@ -54,7 +54,8 @@
   "overrides": {
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.10"
-    }
+    },
+    "vite": "^8.3.7"
   },
   "engines": {
     "node": "22.x"
