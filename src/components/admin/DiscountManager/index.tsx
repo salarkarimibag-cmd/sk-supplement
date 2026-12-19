@@ -5,7 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { fieldErrorProps } from "@/components/ui/FieldError";
-import FormField, { checkboxClass, compactInputClass } from "@/components/ui/FormField";
+import FormField, { checkboxClass, compactInputClass, fieldHintId } from "@/components/ui/FormField";
 import { useConfirm } from "@/hooks/useConfirm";
 import { discountFormSchema } from "@/lib/discounts";
 
@@ -38,6 +38,11 @@ const emptyForm: FormState = {
   firstOrderOnly: false,
 };
 
+// Shown under a field, so its label stays one line and lines up with the others.
+const FIELD_HINTS: Partial<Record<keyof FormState, string>> = {
+  expiresAt: "کد تا پایان همین روز معتبر است.",
+};
+
 export default function DiscountManager({ initialCodes }: { initialCodes: DiscountCodeItem[] }) {
   const formId = useId();
   const [codes, setCodes] = useState(initialCodes);
@@ -59,15 +64,20 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
   const type = useWatch({ control, name: "type" });
 
   // A field's id, its react-hook-form binding, and (while it has an error)
-  // aria-invalid plus a link to the message under it.
+  // aria-invalid plus a link to the message under it, and to its hint.
   function fieldProps(name: keyof FormState) {
     const fieldId = `${formId}-${name}`;
-    return { id: fieldId, ...register(name), ...fieldErrorProps(fieldId, errors[name]?.message) };
+    const hintId = FIELD_HINTS[name] ? fieldHintId(fieldId) : undefined;
+    return {
+      id: fieldId,
+      ...register(name),
+      ...fieldErrorProps(fieldId, errors[name]?.message, hintId),
+    };
   }
 
-  /** What FormField needs for a field: the input's id, its label and its error. */
+  /** What FormField needs for a field: the input's id, its label, its hint and its error. */
   function fieldFrame(name: keyof FormState, label: string) {
-    return { id: `${formId}-${name}`, label, error: errors[name]?.message };
+    return { id: `${formId}-${name}`, label, hint: FIELD_HINTS[name], error: errors[name]?.message };
   }
 
   function startEdit(item: DiscountCodeItem) {
@@ -177,7 +187,7 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
         <FormField {...fieldFrame("value", type === "percent" ? "درصد (۱ تا ۹۹)" : "مبلغ (تومان)")}>
           <input type="text" inputMode="numeric" {...fieldProps("value")} className={compactInputClass} />
         </FormField>
-        <FormField {...fieldFrame("expiresAt", "تاریخ انقضا (اختیاری، تا پایان همان روز)")}>
+        <FormField {...fieldFrame("expiresAt", "تاریخ انقضا (اختیاری)")}>
           <input type="date" {...fieldProps("expiresAt")} className={compactInputClass} />
         </FormField>
 
