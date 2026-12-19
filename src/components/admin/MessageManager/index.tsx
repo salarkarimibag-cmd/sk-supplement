@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useConfirm } from "@/hooks/useConfirm";
 
 interface MessageItem {
   id: string;
@@ -13,9 +14,10 @@ interface MessageItem {
 
 export default function MessageManager({ initialMessages }: { initialMessages: MessageItem[] }) {
   const [messages, setMessages] = useState(initialMessages);
+  const { confirm, confirmDialog } = useConfirm();
 
   async function handleDelete(item: MessageItem) {
-    if (!confirm(`پیام «${item.name}» حذف شود؟`)) return;
+    if (!(await confirm({ title: "حذف پیام", message: `پیام «${item.name}» حذف شود؟` }))) return;
 
     const response = await fetch(`/api/admin/messages/${item.id}`, { method: "DELETE" });
     if (!response.ok) {
@@ -75,6 +77,7 @@ export default function MessageManager({ initialMessages }: { initialMessages: M
           ))}
         </tbody>
       </table>
+      {confirmDialog}
     </div>
   );
 }

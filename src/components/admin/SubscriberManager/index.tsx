@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useConfirm } from "@/hooks/useConfirm";
 
 interface SubscriberItem {
   id: string;
@@ -17,9 +18,10 @@ export default function SubscriberManager({
   initialSubscribers: SubscriberItem[];
 }) {
   const [subscribers, setSubscribers] = useState(initialSubscribers);
+  const { confirm, confirmDialog } = useConfirm();
 
   async function handleDelete(item: SubscriberItem) {
-    if (!confirm(`مشترک «${item.email}» حذف شود؟`)) return;
+    if (!(await confirm({ title: "حذف مشترک", message: `مشترک «${item.email}» حذف شود؟` }))) return;
 
     const response = await fetch(`/api/admin/subscribers/${item.id}`, { method: "DELETE" });
     if (!response.ok) {
@@ -81,6 +83,7 @@ export default function SubscriberManager({
           ))}
         </tbody>
       </table>
+      {confirmDialog}
     </div>
   );
 }

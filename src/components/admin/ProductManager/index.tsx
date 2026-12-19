@@ -7,6 +7,7 @@ import type { z } from "zod";
 import { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
 import FormField, { fieldHintId } from "@/components/ui/FormField";
+import { useConfirm } from "@/hooks/useConfirm";
 import { formatNutritionFacts, type NutritionFact } from "@/lib/productDetails";
 import { productFormSchema } from "@/lib/productInput";
 
@@ -85,6 +86,7 @@ export default function ProductManager({
   const defaultCategorySlug = categoryOptions[0]?.slug ?? "";
   const formId = useId();
   const [products, setProducts] = useState(initialProducts);
+  const { confirm, confirmDialog } = useConfirm();
   const [editingId, setEditingId] = useState<string | null>(null);
   // An error from the server (e.g. a duplicate slug); field errors come from the schema.
   const [error, setError] = useState<string | null>(null);
@@ -206,7 +208,7 @@ export default function ProductManager({
   }
 
   async function handleDelete(item: ProductItem) {
-    if (!confirm(`محصول «${item.name}» حذف شود؟`)) return;
+    if (!(await confirm({ title: "حذف محصول", message: `محصول «${item.name}» حذف شود؟` }))) return;
 
     const response = await fetch(`/api/admin/products/${item.id}`, { method: "DELETE" });
     if (!response.ok) {
@@ -440,6 +442,7 @@ export default function ProductManager({
           </tbody>
         </table>
       </div>
+      {confirmDialog}
     </div>
   );
 }

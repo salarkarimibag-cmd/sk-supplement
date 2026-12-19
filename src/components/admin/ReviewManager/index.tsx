@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useConfirm } from "@/hooks/useConfirm";
 
 interface ReviewItem {
   id: string;
@@ -18,6 +19,7 @@ interface ReviewItem {
 
 export default function ReviewManager({ initialReviews }: { initialReviews: ReviewItem[] }) {
   const [reviews, setReviews] = useState(initialReviews);
+  const { confirm, confirmDialog } = useConfirm();
 
   async function toggleApproved(item: ReviewItem) {
     const response = await fetch(`/api/admin/reviews/${item.id}`, {
@@ -40,7 +42,7 @@ export default function ReviewManager({ initialReviews }: { initialReviews: Revi
   }
 
   async function handleDelete(item: ReviewItem) {
-    if (!confirm(`نظر «${item.name}» حذف شود؟`)) return;
+    if (!(await confirm({ title: "حذف نظر", message: `نظر «${item.name}» حذف شود؟` }))) return;
 
     const response = await fetch(`/api/admin/reviews/${item.id}`, { method: "DELETE" });
     if (!response.ok) {
@@ -130,6 +132,7 @@ export default function ReviewManager({ initialReviews }: { initialReviews: Revi
           ))}
         </tbody>
       </table>
+      {confirmDialog}
     </div>
   );
 }

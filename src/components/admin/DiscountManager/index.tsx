@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { useConfirm } from "@/hooks/useConfirm";
 import { discountFormSchema } from "@/lib/discounts";
 
 interface DiscountCodeItem {
@@ -42,6 +43,7 @@ const inputClass =
 export default function DiscountManager({ initialCodes }: { initialCodes: DiscountCodeItem[] }) {
   const formId = useId();
   const [codes, setCodes] = useState(initialCodes);
+  const { confirm, confirmDialog } = useConfirm();
   const [editingId, setEditingId] = useState<string | null>(null);
   // An error from the server (e.g. a duplicate code); field errors come from the schema.
   const [error, setError] = useState<string | null>(null);
@@ -139,7 +141,7 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
   }
 
   async function handleDelete(item: DiscountCodeItem) {
-    if (!confirm(`کد «${item.code}» حذف شود؟`)) return;
+    if (!(await confirm({ title: "حذف کد تخفیف", message: `کد «${item.code}» حذف شود؟` }))) return;
 
     const response = await fetch(`/api/admin/discounts/${item.id}`, { method: "DELETE" });
     if (!response.ok) {
@@ -331,6 +333,7 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
           </tbody>
         </table>
       </div>
+      {confirmDialog}
     </div>
   );
 }
