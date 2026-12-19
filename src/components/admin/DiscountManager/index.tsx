@@ -6,7 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { fieldErrorProps } from "@/components/ui/FieldError";
 import FormField, { checkboxClass, compactInputClass, fieldHintId } from "@/components/ui/FormField";
+import FormError from "@/components/ui/FormError";
 import { useConfirm } from "@/hooks/useConfirm";
+import { adminRequest, type RowError } from "@/lib/adminRequest";
 import { discountFormSchema } from "@/lib/discounts";
 
 interface DiscountCodeItem {
@@ -47,6 +49,8 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
   const formId = useId();
   const [codes, setCodes] = useState(initialCodes);
   const { confirm, confirmDialog } = useConfirm();
+  // Why the last action on a row failed, shown in that row.
+  const [rowError, setRowError] = useState<RowError | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   // An error from the server (e.g. a duplicate code); field errors come from the schema.
   const [error, setError] = useState<string | null>(null);
@@ -151,10 +155,14 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
   async function handleDelete(item: DiscountCodeItem) {
     if (!(await confirm({ title: "حذف کد تخفیف", message: `کد «${item.code}» حذف شود؟` }))) return;
 
-    const response = await fetch(`/api/admin/discounts/${item.id}`, { method: "DELETE" });
-    if (!response.ok) {
-      const data = await response.json();
-      alert(data.message ?? "حذف ناموفق بود.");
+    setRowError(null);
+    const failure = await adminRequest(
+      `/api/admin/discounts/${item.id}`,
+      { method: "DELETE" },
+      "حذف ناموفق بود."
+    );
+    if (failure) {
+      setRowError({ id: item.id, message: failure });
       return;
     }
 
@@ -312,6 +320,7 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
                       حذف
                     </button>
                   </div>
+                  {rowError?.id === item.id && <FormError message={rowError.message} />}
                 </td>
               </tr>
             ))}

@@ -2,8 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { fieldErrorProps } from "@/components/ui/FieldError";
+import FormError from "@/components/ui/FormError";
 import FormField, { checkboxClass, compactInputClass } from "@/components/ui/FormField";
 import { useConfirm, type ConfirmOptions } from "@/hooks/useConfirm";
+import { adminRequest, type RowError } from "@/lib/adminRequest";
 import type { OrderStatus, PaymentMethod } from "@/models/Order";
 import {
   ORDER_STATUS_LABELS,
@@ -81,6 +83,8 @@ function formatDate(iso: string) {
 export default function OrderManager({ initialOrders }: { initialOrders: OrderItem[] }) {
   const [orders, setOrders] = useState(initialOrders);
   const { confirm, confirmDialog } = useConfirm();
+  // Why the last action on an order failed, shown in its card.
+  const [rowError, setRowError] = useState<RowError | null>(null);
   // The order whose shipping, return or rejection form is open, if any; one at a time.
   const [openForm, setOpenForm] = useState<{ orderId: string; kind: FormKind } | null>(null);
   const [trackingCode, setTrackingCode] = useState("");
@@ -101,15 +105,19 @@ export default function OrderManager({ initialOrders }: { initialOrders: OrderIt
 
   async function sendReturnRejection(order: OrderItem) {
     setSubmitting(true);
+    setRowError(null);
     try {
-      const response = await fetch(`/api/admin/orders/${order.id}/reject-return`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note: rejectionNote }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        alert(data.message ?? "رد درخواست ناموفق بود.");
+      const failure = await adminRequest(
+        `/api/admin/orders/${order.id}/reject-return`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ note: rejectionNote }),
+        },
+        "رد درخواست ناموفق بود."
+      );
+      if (failure) {
+        setRowError({ id: order.id, message: failure });
         return;
       }
       // The order keeps its status, so it stays on the list, now showing
@@ -137,16 +145,19 @@ export default function OrderManager({ initialOrders }: { initialOrders: OrderIt
     extra: { trackingCode?: string; restock?: boolean } = {}
   ) {
     setSubmitting(true);
+    setRowError(null);
     try {
-      const response = await fetch(`/api/admin/orders/${order.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, ...extra }),
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        alert(data.message ?? "تغییر وضعیت ناموفق بود.");
+      const failure = await adminRequest(
+        `/api/admin/orders/${order.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status, ...extra }),
+        },
+        "تغییر وضعیت ناموفق بود."
+      );
+      if (failure) {
+        setRowError({ id: order.id, message: failure });
         return;
       }
 
@@ -447,6 +458,11 @@ export default function OrderManager({ initialOrders }: { initialOrders: OrderIt
                 </button>
               </div>
             </form>
+          )}
+          {rowError?.id === order.id && (
+            <div className="mt-3">
+              <FormError message={rowError.message} />
+            </div>
           )}
         </article>
       ))}

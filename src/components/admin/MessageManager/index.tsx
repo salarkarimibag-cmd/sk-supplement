@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import FormError from "@/components/ui/FormError";
 import { useConfirm } from "@/hooks/useConfirm";
+import { adminRequest, type RowError } from "@/lib/adminRequest";
 
 interface MessageItem {
   id: string;
@@ -15,14 +17,20 @@ interface MessageItem {
 export default function MessageManager({ initialMessages }: { initialMessages: MessageItem[] }) {
   const [messages, setMessages] = useState(initialMessages);
   const { confirm, confirmDialog } = useConfirm();
+  // Why the last action on a row failed, shown in that row.
+  const [rowError, setRowError] = useState<RowError | null>(null);
 
   async function handleDelete(item: MessageItem) {
     if (!(await confirm({ title: "حذف پیام", message: `پیام «${item.name}» حذف شود؟` }))) return;
 
-    const response = await fetch(`/api/admin/messages/${item.id}`, { method: "DELETE" });
-    if (!response.ok) {
-      const data = await response.json();
-      alert(data.message ?? "حذف ناموفق بود.");
+    setRowError(null);
+    const failure = await adminRequest(
+      `/api/admin/messages/${item.id}`,
+      { method: "DELETE" },
+      "حذف ناموفق بود."
+    );
+    if (failure) {
+      setRowError({ id: item.id, message: failure });
       return;
     }
 
@@ -72,6 +80,7 @@ export default function MessageManager({ initialMessages }: { initialMessages: M
                 >
                   حذف
                 </button>
+                {rowError?.id === item.id && <FormError message={rowError.message} />}
               </td>
             </tr>
           ))}
