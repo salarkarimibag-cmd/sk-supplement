@@ -10,9 +10,9 @@ import { useRouter } from "next/navigation";
 import { CreditCard, Landmark, ShoppingBag } from "lucide-react";
 import BankCard from "@/components/checkout/BankCard";
 import Collapsible from "@/components/ui/Collapsible";
-import { fieldErrorProps } from "@/components/ui/FieldError";
+import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
-import FormField from "@/components/ui/FormField";
+import FormField, { checkboxClass, inputClass } from "@/components/ui/FormField";
 import { useCart } from "@/context/CartContext";
 import { cardTransferSchema, type ShopCard } from "@/lib/cardPayment";
 import {
@@ -67,9 +67,6 @@ const checkoutSchema = z
 
 type CheckoutValues = z.infer<typeof checkoutSchema>;
 type TextFieldName = Exclude<keyof CheckoutValues, "paymentMethod" | "acceptedTerms">;
-
-const inputClass =
-  "w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
 
 function paymentOptionClass(selected: boolean) {
   return `flex cursor-pointer items-center gap-2 rounded border px-4 py-3 text-sm font-semibold ${
@@ -553,7 +550,7 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
           </p>
         )}
         {priceStatus === "error" && (
-          <p className="text-sm text-red-600">
+          <p className="text-sm text-red-600 dark:text-red-400">
             دریافت قیمت‌های به‌روز ناموفق بود. لطفاً صفحه را دوباره بارگذاری کنید.
           </p>
         )}
@@ -564,9 +561,8 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
             <input
               type="checkbox"
               {...register("acceptedTerms")}
-              aria-invalid={Boolean(errors.acceptedTerms) || undefined}
-              aria-describedby={errors.acceptedTerms ? "acceptedTerms-error" : undefined}
-              className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-sky-600"
+              {...fieldErrorProps("acceptedTerms", errors.acceptedTerms?.message)}
+              className={`mt-0.5 ${checkboxClass}`}
             />
             {/* New tabs, so reading a policy doesn't lose the filled-in form. */}
             <span>
@@ -596,11 +592,7 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
               را خوانده‌ام و می‌پذیرم.
             </span>
           </label>
-          {errors.acceptedTerms && (
-            <p id="acceptedTerms-error" className="mt-1 text-xs text-red-600">
-              {errors.acceptedTerms.message}
-            </p>
-          )}
+          <FieldError fieldId="acceptedTerms" error={errors.acceptedTerms?.message} />
         </div>
 
         <button
@@ -646,7 +638,11 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
               aria-label="کد تخفیف"
               autoComplete="off"
               disabled={!!appliedDiscount}
-              className="flex-1 rounded border border-zinc-300 px-4 py-2.5 text-sm outline-none focus:border-sky-600 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900"
+              {...fieldErrorProps("discount-code", discountError ?? undefined)}
+              // flex-1 (its basis is 0) takes the room the buttons leave, in
+              // place of the shared w-full; min-w-0 lets it shrink below its
+              // default width on narrow screens.
+              className={`${inputClass} min-w-0 flex-1 disabled:opacity-60`}
             />
             {appliedDiscount ? (
               <button
@@ -671,7 +667,7 @@ export default function CheckoutView({ shopCard }: { shopCard: ShopCard | null }
               </button>
             )}
           </div>
-          {discountError && <p className="mt-2 text-xs text-red-600">{discountError}</p>}
+          <FieldError fieldId="discount-code" error={discountError ?? undefined} />
           {appliedDiscount && (
             <p className="mt-2 text-xs text-emerald-600">
               کد «{appliedDiscount.code}» اعمال شد.

@@ -9,12 +9,9 @@ import { refreshSessionUser } from "@/hooks/useSessionUser";
 import Link from "next/link";
 import { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
-import FormField from "@/components/ui/FormField";
+import FormField, { inputClass } from "@/components/ui/FormField";
 import PasswordInput from "@/components/ui/PasswordInput";
 import { registerFormSchema } from "@/lib/validation";
-
-const inputClass =
-  "w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
 
 // The form holds what was typed (input); onSubmit gets it validated and
 // normalized (output), e.g. the mobile number as "09xxxxxxxxx".

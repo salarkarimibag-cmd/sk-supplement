@@ -4,7 +4,8 @@ import { useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
+import FormField, { checkboxClass, compactInputClass, fieldHintId } from "@/components/ui/FormField";
 import { useConfirm } from "@/hooks/useConfirm";
 import { discountFormSchema } from "@/lib/discounts";
 
@@ -37,8 +38,10 @@ const emptyForm: FormState = {
   firstOrderOnly: false,
 };
 
-const inputClass =
-  "w-full rounded border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
+// Shown under a field, so its label stays one line and lines up with the others.
+const FIELD_HINTS: Partial<Record<keyof FormState, string>> = {
+  expiresAt: "کد تا پایان همین روز معتبر است.",
+};
 
 export default function DiscountManager({ initialCodes }: { initialCodes: DiscountCodeItem[] }) {
   const formId = useId();
@@ -57,19 +60,24 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
     resolver: zodResolver(discountFormSchema),
     defaultValues: emptyForm,
   });
-  // The value field's placeholder depends on the type.
+  // The value field's label depends on the type.
   const type = useWatch({ control, name: "type" });
 
   // A field's id, its react-hook-form binding, and (while it has an error)
-  // aria-invalid plus a link to the message under it.
+  // aria-invalid plus a link to the message under it, and to its hint.
   function fieldProps(name: keyof FormState) {
     const fieldId = `${formId}-${name}`;
-    return { id: fieldId, ...register(name), ...fieldErrorProps(fieldId, errors[name]?.message) };
+    const hintId = FIELD_HINTS[name] ? fieldHintId(fieldId) : undefined;
+    return {
+      id: fieldId,
+      ...register(name),
+      ...fieldErrorProps(fieldId, errors[name]?.message, hintId),
+    };
   }
 
-  /** The message under a field. */
-  function errorFor(name: keyof FormState) {
-    return <FieldError fieldId={`${formId}-${name}`} error={errors[name]?.message} />;
+  /** What FormField needs for a field: the input's id, its label, its hint and its error. */
+  function fieldFrame(name: keyof FormState, label: string) {
+    return { id: `${formId}-${name}`, label, hint: FIELD_HINTS[name], error: errors[name]?.message };
   }
 
   function startEdit(item: DiscountCodeItem) {
@@ -161,74 +169,51 @@ export default function DiscountManager({ initialCodes }: { initialCodes: Discou
         noValidate
         className="grid grid-cols-2 gap-3 rounded border border-zinc-200 p-4 dark:border-zinc-800 sm:grid-cols-5"
       >
-        <div className="col-span-2">
+        <FormField {...fieldFrame("code", "کد")} className="col-span-2">
           <input
             type="text"
-            placeholder="کد (مثلاً WELCOME10)"
+            placeholder="مثلاً WELCOME10"
             {...fieldProps("code")}
-            className={inputClass}
+            className={compactInputClass}
           />
-          {errorFor("code")}
-        </div>
-        <div>
-          <select {...fieldProps("type")} className={inputClass}>
+        </FormField>
+        <FormField {...fieldFrame("type", "نوع")}>
+          <select {...fieldProps("type")} className={compactInputClass}>
             <option value="percent">درصدی</option>
             <option value="fixed">مبلغ ثابت</option>
           </select>
-          {errorFor("type")}
-        </div>
-        <div>
-          <input
-            type="text"
-            inputMode="numeric"
-            placeholder={type === "percent" ? "درصد (۱ تا ۹۹)" : "مبلغ (تومان)"}
-            {...fieldProps("value")}
-            className={inputClass}
-          />
-          {errorFor("value")}
-        </div>
-        <div>
-          <input
-            type="date"
-            // A date field can't show a placeholder, so this names it on hover
-            // and for screen readers.
-            title="تاریخ انقضا (اختیاری) — کد تا پایان همین روز معتبر است"
-            aria-label="تاریخ انقضا (اختیاری) — کد تا پایان همین روز معتبر است"
-            {...fieldProps("expiresAt")}
-            className={inputClass}
-          />
-          {errorFor("expiresAt")}
-        </div>
+        </FormField>
+        {/* The label follows the type, so it always says what to enter. */}
+        <FormField {...fieldFrame("value", type === "percent" ? "درصد (۱ تا ۹۹)" : "مبلغ (تومان)")}>
+          <input type="text" inputMode="numeric" {...fieldProps("value")} className={compactInputClass} />
+        </FormField>
+        <FormField {...fieldFrame("expiresAt", "تاریخ انقضا (اختیاری)")}>
+          <input type="date" {...fieldProps("expiresAt")} className={compactInputClass} />
+        </FormField>
 
-        <div className="col-span-2">
-          <input
-            type="text"
-            inputMode="numeric"
-            placeholder="حداکثر استفاده (خالی = نامحدود)"
-            {...fieldProps("maxUses")}
-            className={inputClass}
-          />
-          {errorFor("maxUses")}
-        </div>
+        <FormField {...fieldFrame("maxUses", "حداکثر استفاده (خالی = نامحدود)")} className="col-span-2">
+          <input type="text" inputMode="numeric" {...fieldProps("maxUses")} className={compactInputClass} />
+        </FormField>
 
-        <div className="col-span-2">
+        <FormField
+          {...fieldFrame("minSubtotal", "حداقل مبلغ خرید، تومان (خالی = بدون حداقل)")}
+          className="col-span-2"
+        >
           <input
             type="text"
             inputMode="numeric"
-            placeholder="حداقل مبلغ خرید، تومان (خالی = بدون حداقل)"
             {...fieldProps("minSubtotal")}
-            className={inputClass}
+            className={compactInputClass}
           />
-          {errorFor("minSubtotal")}
-        </div>
+        </FormField>
 
         <label className="col-span-2 flex items-center gap-2 text-sm sm:col-span-1">
-          <input type="checkbox" {...register("active")} />
+          <input type="checkbox" {...register("active")} className={checkboxClass} />
           فعال
         </label>
 
         <label className="col-span-2 flex items-center gap-2 text-sm sm:col-span-3">
-          <input type="checkbox" {...register("firstOrderOnly")} />
+          <input type="checkbox" {...register("firstOrderOnly")} className={checkboxClass} />
           فقط برای اولین خرید (با همان ایمیل یا موبایل قبلاً خرید نکرده باشد)
         </label>
 

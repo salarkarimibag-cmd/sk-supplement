@@ -6,8 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { useRouter } from "next/navigation";
 import { refreshSessionUser } from "@/hooks/useSessionUser";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
+import FormField from "@/components/ui/FormField";
 import PasswordInput from "@/components/ui/PasswordInput";
 import { deleteAccountFormSchema } from "@/lib/validation";
 
@@ -73,18 +74,18 @@ export default function DeleteAccountSection() {
         و نظرهای منتشرشده هم حذف نمی‌شوند. این کار قابل بازگشت نیست.
       </p>
 
-      <div>
-        <label htmlFor="delete-account-password" className="mb-1.5 block text-sm">
-          برای تأیید، رمز عبور خود را وارد کنید
-        </label>
+      <FormField
+        id="delete-account-password"
+        label="برای تأیید، رمز عبور خود را وارد کنید"
+        error={errors.password?.message}
+      >
         <PasswordInput
           id="delete-account-password"
           autoComplete="current-password"
           {...register("password")}
           {...fieldErrorProps("delete-account-password", errors.password?.message)}
         />
-        <FieldError fieldId="delete-account-password" error={errors.password?.message} />
-      </div>
+      </FormField>
 
       <FormError message={serverError} />
 
