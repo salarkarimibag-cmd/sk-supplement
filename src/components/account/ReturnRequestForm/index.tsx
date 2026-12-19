@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
+import FormField, { compactInputClass } from "@/components/ui/FormField";
 import { RETURN_REASONS, returnRequestSchema, type ReturnReason } from "@/lib/returnRequest";
 
 // The form's own values before zod fills in defaults (details may be absent).
@@ -87,16 +88,13 @@ export default function ReturnRequestForm({
         ببینید. پس از ثبت درخواست، برای هماهنگی ارسال کالا با شما تماس می‌گیریم.
       </p>
 
-      <div>
-        <label htmlFor={reasonId} className="mb-1.5 block">
-          دلیل مرجوعی
-        </label>
+      <FormField id={reasonId} label="دلیل مرجوعی" error={errors.reason?.message}>
         <select
           id={reasonId}
           defaultValue=""
           {...register("reason")}
           {...fieldErrorProps(reasonId, errors.reason?.message)}
-          className="w-full rounded border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
+          className={compactInputClass}
         >
           <option value="" disabled>
             انتخاب کنید
@@ -107,23 +105,22 @@ export default function ReturnRequestForm({
             </option>
           ))}
         </select>
-        <FieldError fieldId={reasonId} error={errors.reason?.message} />
-      </div>
+      </FormField>
 
-      <div>
-        <label htmlFor={detailsId} className="mb-1.5 block">
-          توضیحات (اختیاری؛ برای «دلیل دیگر» لازم است)
-        </label>
+      <FormField
+        id={detailsId}
+        label="توضیحات (اختیاری؛ برای «دلیل دیگر» لازم است)"
+        error={errors.details?.message}
+      >
         <textarea
           id={detailsId}
           rows={3}
           maxLength={1000}
           {...register("details")}
           {...fieldErrorProps(detailsId, errors.details?.message)}
-          className="w-full rounded border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
+          className={compactInputClass}
         />
-        <FieldError fieldId={detailsId} error={errors.details?.message} />
-      </div>
+      </FormField>
 
       <FormError message={serverError} />
 

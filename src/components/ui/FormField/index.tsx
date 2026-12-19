@@ -1,6 +1,21 @@
 import type { ReactNode } from "react";
 import FieldError from "@/components/ui/FieldError";
 
+// The look of every text field, select and textarea, kept here so all forms
+// match: blue border on focus, red while aria-invalid (see fieldErrorProps).
+// Whole class names, not built from pieces, so Tailwind finds them.
+
+/** A text field, select or textarea in the shop and account forms. */
+export const inputClass =
+  "w-full rounded border border-zinc-300 px-4 py-3 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
+
+/** The same, smaller, for the dense admin forms. */
+export const compactInputClass =
+  "w-full rounded border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
+
+/** A checkbox or radio button, in the site's blue. */
+export const checkboxClass = "h-4 w-4 shrink-0 cursor-pointer accent-sky-600";
+
 /** The id of a field's hint, for aria-describedby. */
 export function fieldHintId(fieldId: string): string {
   return `${fieldId}-hint`;

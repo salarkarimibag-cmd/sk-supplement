@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
-import FormField, { fieldHintId } from "@/components/ui/FormField";
+import FormField, { compactInputClass, fieldHintId } from "@/components/ui/FormField";
 import { useConfirm } from "@/hooks/useConfirm";
 import { formatNutritionFacts, type NutritionFact } from "@/lib/productDetails";
 import { productFormSchema } from "@/lib/productInput";
@@ -72,9 +72,6 @@ const FIELD_HINTS: Partial<Record<keyof FormState, string>> = {
   packProductIds:
     "فقط برای پک‌ها: محصولات داخل پک، با ویرگول جدا شده. فروش پک از موجودی این محصولات کم می‌کند و با تمام شدن هر کدام پک ناموجود می‌شود. موجودی خود پک فقط سقف تعداد فروش آن است.",
 };
-
-const inputClass =
-  "w-full rounded border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-sky-600 aria-[invalid=true]:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:aria-[invalid=true]:border-red-500";
 
 export default function ProductManager({
   initialProducts,
@@ -236,11 +233,11 @@ export default function ProductManager({
             // and a disabled field would be left out of the form's values.
             readOnly={!!editingId}
             {...fieldProps("id")}
-            className={`${inputClass} read-only:cursor-not-allowed read-only:opacity-60`}
+            className={`${compactInputClass} read-only:cursor-not-allowed read-only:opacity-60`}
           />
         </FormField>
         <FormField {...fieldFrame("name", "نام محصول")}>
-          <input type="text" {...fieldProps("name")} className={inputClass} />
+          <input type="text" {...fieldProps("name")} className={compactInputClass} />
         </FormField>
         <FormField {...fieldFrame("slug", "اسلاگ")}>
           <input
@@ -248,11 +245,11 @@ export default function ProductManager({
             dir="ltr"
             placeholder="whey-protein-isolate"
             {...fieldProps("slug")}
-            className={`text-end placeholder:text-end ${inputClass}`}
+            className={`text-end placeholder:text-end ${compactInputClass}`}
           />
         </FormField>
         <FormField {...fieldFrame("categorySlug", "دسته‌بندی")}>
-          <select {...fieldProps("categorySlug")} className={inputClass}>
+          <select {...fieldProps("categorySlug")} className={compactInputClass}>
             {categoryOptions.map((category) => (
               <option key={category.slug} value={category.slug}>
                 {category.title}
@@ -262,20 +259,20 @@ export default function ProductManager({
         </FormField>
 
         <FormField {...fieldFrame("price", "قیمت (تومان)")}>
-          <input type="text" inputMode="numeric" {...fieldProps("price")} className={inputClass} />
+          <input type="text" inputMode="numeric" {...fieldProps("price")} className={compactInputClass} />
         </FormField>
         <FormField {...fieldFrame("stock", "موجودی")}>
-          <input type="text" inputMode="numeric" {...fieldProps("stock")} className={inputClass} />
+          <input type="text" inputMode="numeric" {...fieldProps("stock")} className={compactInputClass} />
         </FormField>
         <FormField {...fieldFrame("flavor", "طعم (اختیاری)")}>
-          <input type="text" {...fieldProps("flavor")} className={inputClass} />
+          <input type="text" {...fieldProps("flavor")} className={compactInputClass} />
         </FormField>
         <FormField {...fieldFrame("size", "سایز (اختیاری)")}>
-          <input type="text" {...fieldProps("size")} className={inputClass} />
+          <input type="text" {...fieldProps("size")} className={compactInputClass} />
         </FormField>
 
         <FormField {...fieldFrame("brand", "برند (اختیاری)")} className="col-span-2 sm:col-span-1">
-          <input type="text" {...fieldProps("brand")} className={inputClass} />
+          <input type="text" {...fieldProps("brand")} className={compactInputClass} />
         </FormField>
         <FormField {...fieldFrame("imageUrl", "مسیر تصویر")} className="col-span-2 sm:col-span-3">
           <input
@@ -283,7 +280,7 @@ export default function ProductManager({
             dir="ltr"
             placeholder="/images/product.webp"
             {...fieldProps("imageUrl")}
-            className={`text-end placeholder:text-end ${inputClass}`}
+            className={`text-end placeholder:text-end ${compactInputClass}`}
           />
         </FormField>
         <FormField
@@ -295,7 +292,7 @@ export default function ProductManager({
             dir="ltr"
             placeholder="whey-isolate"
             {...fieldProps("groupSlug")}
-            className={`text-end placeholder:text-end ${inputClass}`}
+            className={`text-end placeholder:text-end ${compactInputClass}`}
           />
         </FormField>
         <FormField
@@ -307,12 +304,12 @@ export default function ProductManager({
             dir="ltr"
             placeholder="on1, on2"
             {...fieldProps("packProductIds")}
-            className={`text-end placeholder:text-end ${inputClass}`}
+            className={`text-end placeholder:text-end ${compactInputClass}`}
           />
         </FormField>
 
         <FormField {...fieldFrame("description", "توضیحات")} className="col-span-2 sm:col-span-4">
-          <textarea rows={4} {...fieldProps("description")} className={inputClass} />
+          <textarea rows={4} {...fieldProps("description")} className={compactInputClass} />
         </FormField>
 
         <fieldset className="col-span-2 grid grid-cols-1 gap-3 sm:col-span-4 sm:grid-cols-2">
@@ -324,7 +321,7 @@ export default function ProductManager({
               type="text"
               placeholder="مثلاً ۱ اسکوپ، ۳۳ گرم"
               {...fieldProps("servingSize")}
-              className={inputClass}
+              className={compactInputClass}
             />
           </FormField>
           <FormField {...fieldFrame("nutritionFacts", "ارزش غذایی (هر خط یک مورد)")}>
@@ -333,15 +330,15 @@ export default function ProductManager({
               rows={6}
               dir="rtl"
               {...fieldProps("nutritionFacts")}
-              className={inputClass}
+              className={compactInputClass}
             />
           </FormField>
           <div className="grid gap-3">
             <FormField {...fieldFrame("usage", "روش مصرف")}>
-              <textarea rows={3} {...fieldProps("usage")} className={inputClass} />
+              <textarea rows={3} {...fieldProps("usage")} className={compactInputClass} />
             </FormField>
             <FormField {...fieldFrame("warnings", "هشدارها")}>
-              <textarea rows={3} {...fieldProps("warnings")} className={inputClass} />
+              <textarea rows={3} {...fieldProps("warnings")} className={compactInputClass} />
             </FormField>
           </div>
           <FormField
@@ -352,7 +349,7 @@ export default function ProductManager({
               placeholder="افزایش قدرت و حجم عضلات"
               rows={3}
               {...fieldProps("manufacturerClaims")}
-              className={inputClass}
+              className={compactInputClass}
             />
           </FormField>
         </fieldset>
