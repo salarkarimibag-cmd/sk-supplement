@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import FieldError, { fieldErrorProps } from "@/components/ui/FieldError";
+import { useConfirm, type ConfirmOptions } from "@/hooks/useConfirm";
 import type { OrderStatus, PaymentMethod } from "@/models/Order";
 import {
   ORDER_STATUS_LABELS,
@@ -78,6 +79,7 @@ function formatDate(iso: string) {
 
 export default function OrderManager({ initialOrders }: { initialOrders: OrderItem[] }) {
   const [orders, setOrders] = useState(initialOrders);
+  const { confirm, confirmDialog } = useConfirm();
   // The order whose shipping, return or rejection form is open, if any; one at a time.
   const [openForm, setOpenForm] = useState<{ orderId: string; kind: FormKind } | null>(null);
   const [trackingCode, setTrackingCode] = useState("");
@@ -184,13 +186,27 @@ export default function OrderManager({ initialOrders }: { initialOrders: OrderIt
     // repeats exactly what to look for on the bank statement.
     // Cancelling a paid order puts its items back in stock, but the money has
     // to be refunded by hand, so the prompt says so.
-    const question =
+    const question: ConfirmOptions =
       status === "paid" && order.cardTransfer
-        ? `واریز ${formatToman(order.totalPrice)} با کد پیگیری ${order.cardTransfer.trackingCode} از کارت ****${order.cardTransfer.cardLast4} را در صورت‌حساب بانک دیدید؟`
+        ? {
+            title: "تأیید واریز",
+            message: `واریز ${formatToman(order.totalPrice)} با کد پیگیری ${order.cardTransfer.trackingCode} از کارت ****${order.cardTransfer.cardLast4} را در صورت‌حساب بانک دیدید؟`,
+            confirmLabel: "تأیید واریز",
+            tone: "default",
+          }
         : status === "cancelled"
-          ? `سفارش «${order.customerName}» لغو شود؟ کالاها به موجودی برمی‌گردند، ولی مبلغ ${formatToman(order.totalPrice)} را باید خودتان به مشتری برگردانید.`
-          : `وضعیت سفارش «${order.customerName}» به «${ORDER_STATUS_LABELS[status]}» تغییر کند؟`;
-    if (!confirm(question)) return;
+          ? {
+              title: "لغو سفارش",
+              message: `سفارش «${order.customerName}» لغو شود؟ کالاها به موجودی برمی‌گردند، ولی مبلغ ${formatToman(order.totalPrice)} را باید خودتان به مشتری برگردانید.`,
+              confirmLabel: "لغو سفارش",
+            }
+          : {
+              title: "تغییر وضعیت سفارش",
+              message: `وضعیت سفارش «${order.customerName}» به «${ORDER_STATUS_LABELS[status]}» تغییر کند؟`,
+              confirmLabel: "تغییر وضعیت",
+              tone: "default",
+            };
+    if (!(await confirm(question))) return;
     await sendStatusChange(order, status);
   }
 
@@ -428,6 +444,7 @@ export default function OrderManager({ initialOrders }: { initialOrders: OrderIt
           )}
         </article>
       ))}
+      {confirmDialog}
     </div>
   );
 }
