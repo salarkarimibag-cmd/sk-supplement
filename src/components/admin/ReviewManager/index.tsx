@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import FormError from "@/components/ui/FormError";
 import { useConfirm } from "@/hooks/useConfirm";
+import { adminRequest, type RowError } from "@/lib/adminRequest";
 
 interface ReviewItem {
   id: string;
@@ -20,17 +22,22 @@ interface ReviewItem {
 export default function ReviewManager({ initialReviews }: { initialReviews: ReviewItem[] }) {
   const [reviews, setReviews] = useState(initialReviews);
   const { confirm, confirmDialog } = useConfirm();
+  // Why the last action on a row failed, shown in that row.
+  const [rowError, setRowError] = useState<RowError | null>(null);
 
   async function toggleApproved(item: ReviewItem) {
-    const response = await fetch(`/api/admin/reviews/${item.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approved: !item.approved }),
-    });
-
-    if (!response.ok) {
-      const data = await response.json();
-      alert(data.message ?? "عملیات ناموفق بود.");
+    setRowError(null);
+    const failure = await adminRequest(
+      `/api/admin/reviews/${item.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved: !item.approved }),
+      },
+      "عملیات ناموفق بود."
+    );
+    if (failure) {
+      setRowError({ id: item.id, message: failure });
       return;
     }
 
@@ -44,10 +51,14 @@ export default function ReviewManager({ initialReviews }: { initialReviews: Revi
   async function handleDelete(item: ReviewItem) {
     if (!(await confirm({ title: "حذف نظر", message: `نظر «${item.name}» حذف شود؟` }))) return;
 
-    const response = await fetch(`/api/admin/reviews/${item.id}`, { method: "DELETE" });
-    if (!response.ok) {
-      const data = await response.json();
-      alert(data.message ?? "حذف ناموفق بود.");
+    setRowError(null);
+    const failure = await adminRequest(
+      `/api/admin/reviews/${item.id}`,
+      { method: "DELETE" },
+      "حذف ناموفق بود."
+    );
+    if (failure) {
+      setRowError({ id: item.id, message: failure });
       return;
     }
 
@@ -127,6 +138,7 @@ export default function ReviewManager({ initialReviews }: { initialReviews: Revi
                     حذف
                   </button>
                 </div>
+                {rowError?.id === item.id && <FormError message={rowError.message} />}
               </td>
             </tr>
           ))}

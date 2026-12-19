@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import FormError from "@/components/ui/FormError";
 import { useConfirm } from "@/hooks/useConfirm";
+import { adminRequest, type RowError } from "@/lib/adminRequest";
 
 interface SubscriberItem {
   id: string;
@@ -19,14 +21,20 @@ export default function SubscriberManager({
 }) {
   const [subscribers, setSubscribers] = useState(initialSubscribers);
   const { confirm, confirmDialog } = useConfirm();
+  // Why the last action on a row failed, shown in that row.
+  const [rowError, setRowError] = useState<RowError | null>(null);
 
   async function handleDelete(item: SubscriberItem) {
     if (!(await confirm({ title: "حذف مشترک", message: `مشترک «${item.email}» حذف شود؟` }))) return;
 
-    const response = await fetch(`/api/admin/subscribers/${item.id}`, { method: "DELETE" });
-    if (!response.ok) {
-      const data = await response.json();
-      alert(data.message ?? "حذف ناموفق بود.");
+    setRowError(null);
+    const failure = await adminRequest(
+      `/api/admin/subscribers/${item.id}`,
+      { method: "DELETE" },
+      "حذف ناموفق بود."
+    );
+    if (failure) {
+      setRowError({ id: item.id, message: failure });
       return;
     }
 
@@ -78,6 +86,7 @@ export default function SubscriberManager({
                 >
                   حذف
                 </button>
+                {rowError?.id === item.id && <FormError message={rowError.message} />}
               </td>
             </tr>
           ))}

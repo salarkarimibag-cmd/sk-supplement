@@ -8,6 +8,7 @@ import { fieldErrorProps } from "@/components/ui/FieldError";
 import FormError from "@/components/ui/FormError";
 import FormField, { compactInputClass, fieldHintId } from "@/components/ui/FormField";
 import { useConfirm } from "@/hooks/useConfirm";
+import { adminRequest, type RowError } from "@/lib/adminRequest";
 import { formatNutritionFacts, type NutritionFact } from "@/lib/productDetails";
 import { productFormSchema } from "@/lib/productInput";
 
@@ -84,6 +85,8 @@ export default function ProductManager({
   const formId = useId();
   const [products, setProducts] = useState(initialProducts);
   const { confirm, confirmDialog } = useConfirm();
+  // Why the last action on a row failed, shown in that row.
+  const [rowError, setRowError] = useState<RowError | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   // An error from the server (e.g. a duplicate slug); field errors come from the schema.
   const [error, setError] = useState<string | null>(null);
@@ -207,10 +210,14 @@ export default function ProductManager({
   async function handleDelete(item: ProductItem) {
     if (!(await confirm({ title: "حذف محصول", message: `محصول «${item.name}» حذف شود؟` }))) return;
 
-    const response = await fetch(`/api/admin/products/${item.id}`, { method: "DELETE" });
-    if (!response.ok) {
-      const data = await response.json();
-      alert(data.message ?? "حذف ناموفق بود.");
+    setRowError(null);
+    const failure = await adminRequest(
+      `/api/admin/products/${item.id}`,
+      { method: "DELETE" },
+      "حذف ناموفق بود."
+    );
+    if (failure) {
+      setRowError({ id: item.id, message: failure });
       return;
     }
 
@@ -433,6 +440,7 @@ export default function ProductManager({
                       حذف
                     </button>
                   </div>
+                  {rowError?.id === item.id && <FormError message={rowError.message} />}
                 </td>
               </tr>
             ))}
